@@ -1,4 +1,21 @@
 const WIDTH = 1125, HEIGHT = 675
+const TEMPLATES = Object.freeze({
+  classic: { background: '#fffdf6', panel: '#103d31' },
+  split: { background: '#fffdf6', panel: '#103d31' },
+  minimal: { background: '#ffffff', panel: '#24463c' },
+  editorial: { background: '#f5ebdb', panel: '#775030' },
+  midnight: { background: '#172234', panel: '#78b4c2' },
+  band: { background: '#fff5e6', panel: '#b84329' },
+})
+const PALETTES = Object.freeze({
+  forest: { background: '#fffdf6', panel: '#103d31' },
+  mono: { background: '#ffffff', panel: '#202124' },
+  sand: { background: '#f5ebdb', panel: '#775030' },
+  navy: { background: '#172234', panel: '#78b4c2' },
+  terracotta: { background: '#fff5e6', panel: '#b84329' },
+})
+const chooseTemplate = value => typeof value === 'string' && Object.hasOwn(TEMPLATES, value) ? value : 'classic'
+
 const clean = (value, length) => typeof value === 'string' ? [...value.trim()].slice(0, length).join('') : ''
 const shade = value => typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value) ? value : '#fffdf6'
 
@@ -30,9 +47,9 @@ function textLines(ctx, value, width) {
   return lines
 }
 
-function textBlock(ctx, {value, x, y, width, size, min, maxLines, weight, lineHeight}) {
+function textBlock(ctx, {value, x, y, width, size, min, maxLines, weight, lineHeight, family = 'system-ui, sans-serif'}) {
   for (let px = size; px >= min; px--) {
-    ctx.font = weight + ' ' + px + 'px system-ui, sans-serif'
+    ctx.font = weight + ' ' + px + 'px ' + family
     const lines = textLines(ctx, value, width)
     if (lines.length > maxLines) continue
     lines.forEach((line, i) => ctx.fillText(line, x, y + i * lineHeight))
@@ -51,10 +68,28 @@ function paint(canvas, data, code, logo) {
   const x = reverse ? 461 : 100
   const qrX = reverse ? 102 : 745
   const panel = shade(data.panelColor)
-  if (data.template === 'split') {
+  const template = chooseTemplate(data.template)
+  const isBand = template === 'band'
+  const isEditorial = template === 'editorial'
+  const isMinimal = template === 'minimal'
+  const isMidnight = template === 'midnight'
+  if (template === 'split') {
     ctx.fillStyle = panel
     if (reverse) ctx.fillRect(0, 0, 431, HEIGHT)
     else ctx.fillRect(685, 0, WIDTH - 685, HEIGHT)
+  }
+  if (isBand) {
+    ctx.fillStyle = panel
+    ctx.fillRect(0, 495, WIDTH, HEIGHT - 495)
+  }
+  if (isEditorial || isMinimal) {
+    ctx.fillStyle = panel
+    ctx.fillRect(x, 397, isEditorial ? 155 : 88, isEditorial ? 3 : 2)
+  }
+  if (isMidnight) {
+    ctx.fillStyle = panel
+    const edgeX = reverse ? 970 : 105
+    ctx.fillRect(edgeX, 84, 50, 4)
   }
   if (logo) {
     const scale = Math.min(244 / logo.naturalWidth, 122 / logo.naturalHeight)
@@ -76,15 +111,18 @@ function paint(canvas, data, code, logo) {
   if (data.caption) {
     ctx.font = '600 32px system-ui, sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillStyle = ink(data.template === 'split' ? panel : shade(data.background))
-    ctx.fillText('Scan to connect', qrX + 139.5, 516)
+    ctx.fillStyle = ink(template === 'split' || isBand ? panel : shade(data.background))
+    ctx.fillText('Scan to connect', qrX + 139.5, isBand ? 545 : 516)
     ctx.textAlign = 'start'
   }
   ctx.fillStyle = ink(shade(data.background))
-  const width = data.template === 'split' ? (reverse ? 563 : 545) : (reverse ? 565 : 580)
+  const width = template === 'split' ? (reverse ? 563 : 545) : (reverse ? 565 : 580)
+  const family = isEditorial ? 'Georgia, serif' : undefined
+  const nameFits = textBlock(ctx, {value:data.name || 'Your name',x,y:logo ? 315 : 226,width,size:isMinimal ? 61 : isEditorial ? 76 : 69,min:42,maxLines:2,weight:isEditorial ? 500 : 700,lineHeight:63,family})
+  const descriptionFits = textBlock(ctx, {value:data.description,x,y:logo || isEditorial || isMinimal ? 443 : 373,width,size:isBand ? 37 : 40,min:32,maxLines:2,weight:400,lineHeight:isBand ? 40 : 43})
+  if (isBand) ctx.fillStyle = ink(panel)
   return [
-    textBlock(ctx, {value:data.name || 'Your name',x,y:logo ? 315 : 226,width,size:69,min:42,maxLines:2,weight:700,lineHeight:63}),
-    textBlock(ctx, {value:data.description,x,y:logo ? 433 : 373,width,size:40,min:34,maxLines:2,weight:400,lineHeight:43}),
+    nameFits, descriptionFits,
     textBlock(ctx, {value:data.phone,x,y:data.website ? 535 : 548,width,size:40,min:31,maxLines:1,weight:650,lineHeight:43}),
     textBlock(ctx, {value:data.website,x,y:data.phone ? 581 : 548,width,size:39,min:29,maxLines:1,weight:650,lineHeight:43}),
   ].every(Boolean)
@@ -98,7 +136,8 @@ function paintBack(canvas, data) {
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
   ctx.fillStyle = ink(shade(data.panelColor))
   const title = data.backTitle || data.name || 'Your name'
-  const head = textBlock(ctx, {value:title,x:100,y:170,width:920,size:63,min:45,maxLines:2,weight:700,lineHeight:65})
+  const editorial = data.template === 'editorial'
+  const head = textBlock(ctx, {value:title,x:100,y:170,width:920,size:63,min:45,maxLines:2,weight:editorial ? 500 : 700,lineHeight:65,family:editorial ? 'Georgia, serif' : undefined})
   if (data.backText) {
     ctx.globalAlpha = .55
     ctx.fillRect(100, 266, 920, 2)
@@ -172,6 +211,8 @@ export function mountPrintCard(root, userId) {
   const backPreview = root.querySelector('#print-card-back-preview')
   const backFields = root.querySelector('#print-back-fields')
   const panelPicker = root.querySelector('#print-panel-color')
+  const templateButtons = Array.from(root.querySelectorAll('[data-print-template]'))
+  const paletteButtons = Array.from(root.querySelectorAll('[data-print-palette]'))
   const note = root.querySelector('[role=status]')
   const target = root.querySelector('[data-target]')
   const download = form.querySelector('button[type=submit]')
@@ -184,7 +225,12 @@ export function mountPrintCard(root, userId) {
     const backFits = !draft.twoSided || paintBack(backCanvas, draft)
     fits = frontFits && backFits
     backPreview.hidden = backFields.hidden = !draft.twoSided
-    panelPicker.hidden = draft.template !== 'split' && !draft.twoSided
+    panelPicker.hidden = draft.template === 'classic' && !draft.twoSided
+    for (const card of templateButtons) card.setAttribute('aria-pressed', String(card.dataset.printTemplate === draft.template))
+    for (const button of paletteButtons) {
+      const palette = PALETTES[button.dataset.printPalette]
+      button.setAttribute('aria-pressed', String(palette.background === draft.background && palette.panel === draft.panelColor))
+    }
     download.disabled = busy || uploading || !code || !draft.name || !fits || (draft.qrLogo && (!logoArtwork || codeArtwork !== logoArtwork))
     form.elements.resetLogo.disabled = uploading || draft.logo === 'default'
     if (!fits) note.textContent = 'Shorten the text to fit inside the print margins.'
@@ -196,11 +242,13 @@ export function mountPrintCard(root, userId) {
     key = 'ashrt-print-card:' + userId + ':' + link.slug
     let saved = {}
     try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
+    const template = chooseTemplate(saved.template)
+    const preset = TEMPLATES[template]
     draft = {
       name: clean(saved.name ?? c.name, 64), description: clean(saved.description ?? (c.title || c.design?.bio), 78),
-      phone: clean(saved.phone ?? c.phone, 42), website: clean(saved.website ?? c.website, 54), background: shade(saved.background),
-      template: saved.template === 'split' ? 'split' : 'classic',
-      panelColor: shade(saved.panelColor || '#103d31'), twoSided: saved.twoSided === true,
+      phone: clean(saved.phone ?? c.phone, 42), website: clean(saved.website ?? c.website, 54), background: shade(saved.background || preset.background),
+      template,
+      panelColor: shade(saved.panelColor || preset.panel), twoSided: saved.twoSided === true,
       backTitle: clean(saved.backTitle, 60), backText: clean(saved.backText, 300),
       qrLogo: saved.qrLogo === true, hideLogo: saved.hideLogo === true || saved.logo === 'none',
       layout: saved.layout === 'qr-left' ? 'qr-left' : 'qr-right', caption: saved.caption !== false,
@@ -280,6 +328,25 @@ export function mountPrintCard(root, userId) {
       root.querySelector('h2').focus()
     } else close()
   }
+  function applyTemplate(value) {
+    const next = chooseTemplate(value)
+    if (next === draft.template) return
+    draft.template = next
+    form.elements.template.value = next
+    applyPalette(TEMPLATES[next])
+  }
+  function applyPalette(palette) {
+    draft.background = form.elements.background.value = palette.background
+    draft.panelColor = form.elements.panelColor.value = palette.panel
+    local()
+    render()
+  }
+  for (const button of templateButtons) {
+    button.onclick = () => { if (draft) applyTemplate(button.dataset.printTemplate) }
+  }
+  for (const button of paletteButtons) {
+    button.onclick = () => { if (draft) applyPalette(PALETTES[button.dataset.printPalette]) }
+  }
   form.oninput = event => {
     if (!draft || event.target === form.elements.logoFile) return
     for (const [name, limit] of [['name',64],['description',78],['phone',42],['website',54],['backTitle',60],['backText',300]]) {
@@ -288,7 +355,6 @@ export function mountPrintCard(root, userId) {
     draft.background = shade(form.elements.background.value)
     draft.panelColor = shade(form.elements.panelColor.value)
     draft.layout = form.elements.layout.value
-    draft.template = form.elements.template.value
     draft.caption = form.elements.caption.checked
     draft.hideLogo = form.elements.hideLogo.checked
     draft.twoSided = form.elements.twoSided.checked

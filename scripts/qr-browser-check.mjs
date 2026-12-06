@@ -410,8 +410,21 @@ try {
     const pdfButton = printMaker.getByRole('button', { name: 'Download print PDF' })
     await printMaker.getByLabel('Printed name or business').fill('Desert Detail Tucson')
     await printMaker.getByLabel('Short description (optional)').fill('Mobile car detailing')
-    await printMaker.getByLabel('Card template').selectOption('split')
-    await printMaker.getByLabel('QR panel and back color').fill('#103d31')
+    const frontPixel = (x,y) => printMaker.locator('#print-card-front').evaluate((canvas, point) =>
+      Array.from(canvas.getContext('2d').getImageData(...point,1,1).data), [x,y])
+    for (const [label,x,y,color] of [
+      ['Classic',10,10,[255,253,246,255]], ['Minimal',103,397,[36,70,60,255]],
+      ['Editorial',110,398,[119,80,48,255]], ['Midnight',108,85,[120,180,194,255]],
+      ['Color band',20,520,[184,67,41,255]], ['Split panel',1100,10,[16,61,49,255]],
+    ]) {
+      const template = printMaker.getByRole('button',{name:label,exact:true})
+      await template.click()
+      assert.equal(await template.getAttribute('aria-pressed'),'true')
+      assert.deepEqual(await frontPixel(x,y),color,label)
+    }
+    await printMaker.getByRole('button',{name:'Black and white',exact:true}).click()
+    assert.deepEqual(await frontPixel(1100,10),[32,33,36,255])
+    await printMaker.getByLabel('Secondary color').fill('#103d31')
     await printMaker.getByLabel('Website printed on the card (optional)').fill('https://example.com')
     await printMaker.getByLabel('Add a back').check()
     await printMaker.getByLabel('Back headline (optional)').fill('Print once. Update anytime.')
@@ -518,7 +531,7 @@ try {
     await page.locator('#qr-link:enabled').waitFor()
     await page.locator('#qr-link').selectOption(alias)
     await page.getByRole('button', { name: 'Design a printable business card' }).click()
-    assert.equal(await printMaker.getByLabel('Card template').inputValue(), 'split')
+    assert.equal(await printMaker.getByRole('button', {name:'Split panel',exact:true}).getAttribute('aria-pressed'), 'true')
     assert.equal(await printMaker.getByLabel('Put the logo inside the QR code').isChecked(), true)
     assert.equal(await printMaker.getByLabel('Back headline (optional)').inputValue(), 'Print once. Update anytime.')
     await page.getByRole('button', { name: 'Digital business card', exact: true }).click()

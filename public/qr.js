@@ -1,4 +1,4 @@
-import { mountPrintCard } from './print-card.js?v=5'
+import { mountPrintCard } from './print-card.js?v=6'
 import { CARD_BLOCKS, CARD_THEME_BACKGROUNDS, DEFAULT_CARD_ACCENT, cardAccentInk, cardBlockOrder, cardInitials, normalizeCardDesign } from './contact-design.js?v=4'
 
 const $ = (id) => document.getElementById(id)

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="/theme.js"></script>
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=6" />
     <title>QR Codes · ashrt.link</title>
   </head>
   <body data-page="qr">
@@ -145,14 +145,36 @@
                   <label>Printed name or business<input name="name" maxlength="64" required /></label>
                   <label>Phone on the card (optional)<input name="phone" type="tel" maxlength="42" /></label>
                 </div>
-                <div class="contact-control"><label for="print-card-template">Card template</label><select name="template" id="print-card-template"><option value="classic">Classic</option><option value="split">Split panel</option></select></div>
+                <fieldset class="print-style-picker">
+                  <legend>Card template</legend>
+                  <input type="hidden" name="template" value="classic" />
+                  <div class="print-template-grid">
+                    <button type="button" class="print-template-option" data-print-template="classic" aria-pressed="true"><span class="print-template-sample" aria-hidden="true"><i></i><b></b></span>Classic</button>
+                    <button type="button" class="print-template-option" data-print-template="split" aria-pressed="false"><span class="print-template-sample" aria-hidden="true"><i></i><b></b></span>Split panel</button>
+                    <button type="button" class="print-template-option" data-print-template="minimal" aria-pressed="false"><span class="print-template-sample" aria-hidden="true"><i></i><b></b></span>Minimal</button>
+                    <button type="button" class="print-template-option" data-print-template="editorial" aria-pressed="false"><span class="print-template-sample" aria-hidden="true"><i></i><b></b></span>Editorial</button>
+                    <button type="button" class="print-template-option" data-print-template="midnight" aria-pressed="false"><span class="print-template-sample" aria-hidden="true"><i></i><b></b></span>Midnight</button>
+                    <button type="button" class="print-template-option" data-print-template="band" aria-pressed="false"><span class="print-template-sample" aria-hidden="true"><i></i><b></b></span>Color band</button>
+                  </div>
+                </fieldset>
+                <fieldset class="print-style-picker">
+                  <legend>Color palette</legend>
+                  <div class="print-palette-list">
+                    <button type="button" class="btn btn-ghost btn-sm print-palette-option" data-print-palette="forest" aria-pressed="false"><span style="--paper:#fffdf6;--swatch:#103d31" aria-hidden="true"></span>Forest</button>
+                    <button type="button" class="btn btn-ghost btn-sm print-palette-option" data-print-palette="mono" aria-pressed="false"><span style="--paper:#ffffff;--swatch:#202124" aria-hidden="true"></span>Black and white</button>
+                    <button type="button" class="btn btn-ghost btn-sm print-palette-option" data-print-palette="sand" aria-pressed="false"><span style="--paper:#f5ebdb;--swatch:#775030" aria-hidden="true"></span>Sand</button>
+                    <button type="button" class="btn btn-ghost btn-sm print-palette-option" data-print-palette="navy" aria-pressed="false"><span style="--paper:#172234;--swatch:#78b4c2" aria-hidden="true"></span>Navy</button>
+                    <button type="button" class="btn btn-ghost btn-sm print-palette-option" data-print-palette="terracotta" aria-pressed="false"><span style="--paper:#fff5e6;--swatch:#b84329" aria-hidden="true"></span>Terracotta</button>
+                  </div>
+                  <p class="panel-sub">Choose a palette or fine-tune the individual colors below.</p>
+                </fieldset>
                 <label>Short description (optional)<input name="description" maxlength="78" placeholder="Mobile car detailing in Tucson" /></label>
                 <label>Website printed on the card (optional)<input name="website" maxlength="54" placeholder="https://yourbusiness.com" /></label>
                 <div class="qr-field-grid">
                   <label for="print-card-background">Card color<input id="print-card-background" name="background" type="color" value="#fffdf6" /></label>
                   <div class="contact-control"><label for="print-card-layout">QR placement</label><select id="print-card-layout" name="layout"><option value="qr-right">Right</option><option value="qr-left">Left</option></select></div>
                 </div>
-                <label id="print-panel-color">QR panel and back color<input name="panelColor" type="color" value="#103d31" /></label>
+                <label id="print-panel-color">Secondary color<input name="panelColor" type="color" value="#103d31" /></label>
                 <label>Upload a different logo (optional)<input name="logoFile" type="file" accept="image/png,image/jpeg,image/webp" /></label>
                 <div class="print-maker-options">
                   <label class="contact-checkbox"><input name="hideLogo" type="checkbox" /> Hide standalone logo</label>
@@ -282,6 +304,6 @@
 
     <script src="/shell.js?v=3"></script>
     <script src="/qr-image.js"></script>
-    <script type="module" src="/qr.js?v=5"></script>
+    <script type="module" src="/qr.js?v=6"></script>
   </body>
 </html>

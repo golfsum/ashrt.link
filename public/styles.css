@@ -2781,3 +2781,44 @@ body[data-page="business-cards"][data-card-mode="contact"] #card-qr-panel { disp
 .card-drop-after::after { bottom: -4px; }
 
 #print-card-back-preview { margin-top: 14px; }
+
+.print-style-picker { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+.print-style-picker legend { font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+.print-template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.print-template-option {
+  color: var(--text); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 7px; padding: 5px; font: 650 11px/1.4 system-ui, sans-serif;
+  text-align: start; cursor: pointer; min-width: 0;
+}
+.print-template-option[aria-pressed="true"], .print-palette-option[aria-pressed="true"] {
+  border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+}
+.print-template-option:focus-visible, .print-palette-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.print-template-sample {
+  position: relative; display: block; border: 1px solid #8b8b8b80; border-radius: 3px;
+  background: var(--sample-bg, #fffdf6); aspect-ratio: 7 / 4; margin-bottom: 4px; overflow: hidden;
+}
+.print-template-sample i {
+  position: absolute; top: 32%; left: 7%; width: 44%; height: 7%;
+  background: var(--sample-ink, #172d25); color: var(--sample-ink, #172d25);
+}
+.print-template-sample i::after { content: ""; position: absolute; inset: 185% 24% -175% 0; background: currentColor; opacity: .45; }
+.print-template-sample b {
+  position: absolute; top: 31%; left: 63%; width: 23%; aspect-ratio: 1;
+  border: 2px solid white; outline: 1px solid #7774;
+  background: repeating-conic-gradient(#101814 0% 25%, #fff 0% 50%) 50% / 5px 5px;
+}
+[data-print-template="split"] .print-template-sample { --sample-bg: linear-gradient(90deg,#fffdf6 62%,#103d31 62%); }
+[data-print-template="minimal"] .print-template-sample { --sample-bg: #fff; }
+[data-print-template="minimal"] .print-template-sample i { width: 32%; height: 4%; top: 40%; }
+[data-print-template="editorial"] .print-template-sample { --sample-bg:#f5ebdb; --sample-ink:#775030; }
+[data-print-template="editorial"] .print-template-sample i { height: 16%; top: 26%; border-radius: 50% 2% 8% 2%; }
+[data-print-template="midnight"] .print-template-sample { --sample-bg:#172234; --sample-ink:#c4e0e6; }
+[data-print-template="band"] .print-template-sample { --sample-bg: linear-gradient(#fff5e6 72%,#b84329 72%); }
+.print-palette-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.print-palette-option { display: inline-flex; align-items: center; gap: 5px; }
+.print-palette-option span {
+  display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #8b8b8b80;
+  background: linear-gradient(90deg,var(--paper) 50%,var(--swatch) 50%);
+}
+@media (max-width: 360px) { .print-template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
