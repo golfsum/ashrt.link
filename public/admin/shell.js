@@ -24,7 +24,7 @@
       <div class="admin-bar-inner">
         <a class="admin-brand" href="/admin">
           <span class="admin-badge">ADMIN</span>
-          ashrt<span class="dot">.link</span>
+          <img class="ashrt-mark" src="/ashrt-mark.svg" width="38" height="38" alt="" /><span class="ashrt-wordmark">ashrt.link</span>
         </a>
         <nav class="admin-nav">
           ${NAV.map((n) => `<a href="${n.href}" class="${n.id === page ? 'active' : ''}">${n.label}</a>`).join('')}

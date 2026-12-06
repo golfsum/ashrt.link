@@ -28,8 +28,8 @@ if (sidebar) {
 
   sidebar.innerHTML = `
     <a class="brand" href="/">
-      <img class="ashrt-mark" src="/favicon.svg?v=2" width="26" height="26" alt="" />
-      <span class="ashrt-wordmark">ashrt<span class="dot">.link</span></span>
+      <img class="ashrt-mark" src="/ashrt-mark.svg" width="38" height="38" alt="" />
+      <span class="ashrt-wordmark">ashrt.link</span>
     </a>
     <nav class="side-nav" aria-label="Workspace">${navHtml}</nav>
     <div class="theme-control">

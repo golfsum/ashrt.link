@@ -25,6 +25,15 @@ const server = await new Promise((resolve, reject) => {
 let browser
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
+  const logoPage = await browser.newPage()
+  for (const asset of ['/ashrt-mark.svg', '/ashrt-mark-dark.svg']) {
+    await logoPage.goto(base + asset)
+    const logo = logoPage.locator('svg').first()
+    await logo.evaluate((svg) => { svg.style.width = '192px'; svg.style.height = '192px' })
+    const pixels = PNG.sync.read(await logo.screenshot())
+    assert.equal(jsQR(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height)?.data, 'https://ashrt.link', asset)
+  }
+  await logoPage.close()
   for (const width of [1280, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 850 }, acceptDownloads: true })
     const page = await context.newPage()
@@ -33,6 +42,8 @@ try {
     await page.goto(base, { waitUntil: 'domcontentloaded' })
     await page.locator('h1').filter({ hasText: 'Short links that count.' }).waitFor()
     const homeLogo = await page.locator('.logo .ashrt-mark').getAttribute('src')
+    assert.equal(homeLogo, '/ashrt-mark.svg')
+    assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'), '/favicon.svg?v=3')
     await page.locator('.home-cover img').evaluate((img) => img.decode())
     assert.match(await page.locator('.home-cover img').getAttribute('alt'), /saguaro cactus/)
     const cardsLanding = page.getByRole('link', { name: 'Create a digital business card', exact: true })
@@ -214,7 +225,7 @@ try {
     const workspaceLogo = page.locator('#sidebar .ashrt-mark')
     assert.equal(await workspaceLogo.getAttribute('src'), homeLogo)
     await workspaceLogo.evaluate((img) => img.decode())
-    assert.equal(await workspaceLogo.evaluate((img) => getComputedStyle(img).outlineWidth), '1px')
+    assert.match(await workspaceLogo.evaluate((img) => getComputedStyle(img).content), /ashrt-mark-dark\.svg/)
     const darkColor = async (locator) => locator.evaluate((el) => getComputedStyle(el).color)
     assert.equal(await darkColor(page.locator('#greeting')), 'rgb(237, 240, 244)')
     assert.equal(await darkColor(page.locator('#top-links .tl-slug').first()), 'rgb(184, 203, 228)')
