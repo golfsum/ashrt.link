@@ -27,10 +27,16 @@ const canPrint = (link) => link && ['active', 'scheduled'].includes(link.status)
 const option = (label, value) => new Option(label, value)
 const chooseCodeNote = cardsWorkspace ? 'Choose a business card to preview its code.' : 'Choose a link to preview its code.'
 
+let workspaceMode = 'existing'
+
 function setMode(mode) {
+  workspaceMode = mode
+  const showContact = mode === 'contact' || (cardsWorkspace && mode === 'existing' && Boolean(selected?.contactCard))
+  if (cardsWorkspace) document.body.dataset.cardMode = mode
+  $('contact-workspace').hidden = !showContact
   for (const [name, panel] of [['existing', 'existing-panel'], ['new', 'new-panel'], ['contact', 'contact-panel']]) {
     const active = mode === name
-    $(panel).hidden = !active
+    $(panel).hidden = name === 'contact' ? !showContact : !active
     $(name + '-mode').setAttribute('aria-pressed', String(active))
     $(name + '-mode').classList.toggle('btn-ghost', !active)
   }
@@ -114,7 +120,7 @@ async function uploadContactLogo(event) {
     }
   }
 }
-function openContactForm(link = null) {
+function openContactForm(link = null, { focus = true } = {}) {
   if (contactSaving) return
   contactLogoSequence++
   contactLogoBusy = false
@@ -138,8 +144,18 @@ function openContactForm(link = null) {
   $('contact-form-title').textContent = editingCard ? 'Edit digital business card' : 'Create a digital business card'
   $('contact-save').textContent = editingCard ? 'Save contact details' : 'Create business card'
   $('contact-status').textContent = ''
-  setMode('contact')
-  $('contact-name').focus()
+  setMode(cardsWorkspace && editingCard ? 'existing' : 'contact')
+  if (focus) $('contact-name').focus()
+}
+
+function syncSavedCardEditor() {
+  if (!cardsWorkspace || workspaceMode !== 'existing' || contactSaving) return
+  if (!selected?.contactCard) {
+    editingCard = null
+    setMode('existing')
+  } else if (editingCard?.slug !== selected.slug) {
+    openContactForm(selected, { focus: false })
+  }
 }
 
 async function saveContactCard(event) {
@@ -181,6 +197,7 @@ async function saveContactCard(event) {
   } finally {
     contactSaving = false
     updateContactSave()
+    syncSavedCardEditor()
   }
 }
 
@@ -332,6 +349,7 @@ async function updateCardDetails({ refresh = false } = {}) {
 }
 
 async function updatePreview() {
+  syncSavedCardEditor()
   void updateCardDetails()
   const seq = ++previewSequence
   ready = false
@@ -341,6 +359,8 @@ async function updatePreview() {
   if (selected?.contactCard) {
     $('contact-view').href = selected.url
     $('contact-view').hidden = selected.status !== 'active'
+  } else {
+    $('contact-view').hidden = true
   }
   $('preview').replaceChildren()
   if (!canPrint(selected)) {
@@ -551,12 +571,24 @@ function wireEditor() {
     $('qr-search').placeholder = 'Name, company, or short code'
     $('qr-more').textContent = 'Load more business cards'
     $('preview-note').textContent = chooseCodeNote
+    $('contact-preview-slot').append($('contact-look'))
+    $('contact-preview-links').append($('contact-view'))
   }
-  $('existing-mode').onclick = () => setMode('existing')
+  $('existing-mode').onclick = () => {
+    if (contactSaving) return
+    setMode('existing')
+    syncSavedCardEditor()
+  }
   $('new-mode').onclick = () => { setMode('new'); $('qr-new-url').focus() }
   $('new-panel').addEventListener('submit', createLink)
   $('contact-mode').onclick = () => openContactForm()
-  $('contact-edit').onclick = () => openContactForm(selected)
+  $('contact-edit').onclick = () => {
+    if (cardsWorkspace && editingCard?.slug === selected?.slug && workspaceMode === 'existing') {
+      $('contact-name').focus()
+    } else {
+      openContactForm(selected)
+    }
+  }
   $('card-stats-refresh').onclick = () => updateCardDetails({ refresh: true })
   $('contact-panel').addEventListener('submit', saveContactCard)
   $('contact-panel').addEventListener('input', renderContactPreview)
@@ -616,6 +648,6 @@ function wireEditor() {
   await fetchLinks()
   if (initialSelection && selected?.slug === initialSlug) {
     updatePreview()
-    if (new URLSearchParams(window.location.search).get('edit') === 'contact' && selected.contactCard) openContactForm(selected)
+    if (!cardsWorkspace && new URLSearchParams(window.location.search).get('edit') === 'contact' && selected.contactCard) openContactForm(selected)
   }
 })()

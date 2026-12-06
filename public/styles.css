@@ -2662,3 +2662,27 @@ html[data-app-theme="dark"] .sidebar .ashrt-wordmark .dot { color: #b8cbe4; }
 
 .business-marketing-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
 .business-marketing-page .qr-market-photo { align-self: center; }
+
+/* Keep the scanned page next to the form rather than behind Edit. */
+.contact-look-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }
+.contact-look-head .panel-sub { margin-top: 3px; line-height: 1.4; }
+body[data-page="business-cards"] .contact-workspace {
+  display: grid;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+body[data-page="business-cards"] #contact-preview-slot,
+body[data-page="business-cards"] #contact-panel { min-width: 0; }
+body[data-page="business-cards"][data-card-mode="contact"] #contact-view,
+body[data-page="business-cards"][data-card-mode="contact"] #card-details,
+body[data-page="business-cards"][data-card-mode="contact"] #card-qr-panel { display: none; }
+@media (min-width: 1020px) {
+  body[data-page="business-cards"] .contact-workspace {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-areas: "fields preview";
+    align-items: start;
+  }
+  body[data-page="business-cards"] #contact-panel { grid-area: fields; }
+  body[data-page="business-cards"] #contact-preview-slot { grid-area: preview; }
+}

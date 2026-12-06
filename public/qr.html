@@ -37,7 +37,7 @@
               <button id="contact-mode" class="btn btn-ghost btn-sm" type="button" aria-pressed="false"><span class="qr-workspace-only">Digital business card</span><span class="card-workspace-only">New business card</span></button>
             </div>
             <div id="existing-panel">
-              <p class="card-workspace-only sub">Select a saved card to edit its contact details, open its public page, or download its QR code.</p>
+              <p class="card-workspace-only sub">Select a saved card to see its contact page and customize it right here.</p>
               <form id="qr-search-form" class="qr-field-grid">
                 <div class="qr-search-field"><label for="qr-search">Find a saved link</label><input id="qr-search" type="search" placeholder="Name, short code, or website" /></div>
                 <button class="btn btn-ghost btn-sm" type="submit">Search</button>
@@ -55,6 +55,8 @@
               <button id="qr-create" class="btn btn-sm" type="submit">Create and save link</button>
               <p id="qr-create-status" class="panel-sub" role="status"></p>
             </form>
+            <div id="contact-workspace" class="contact-workspace" hidden>
+            <div id="contact-preview-slot" class="card-workspace-only"></div>
             <form id="contact-panel" class="qr-new-form" hidden>
               <div>
                 <h2 id="contact-form-title">Create a digital business card</h2>
@@ -85,8 +87,11 @@
                 <div class="contact-accent"><label>Accent color<input name="accent" type="color" value="#185540" /></label>
                 <button id="contact-accent-reset" class="btn btn-ghost btn-sm" type="button">Reset color</button></div>
               </fieldset>
-              <section class="contact-look" aria-labelledby="contact-look-title">
-                <h3 id="contact-look-title">Live preview</h3>
+              <section id="contact-look" class="contact-look" aria-labelledby="contact-look-title">
+                <div class="contact-look-head">
+                  <div><h3 id="contact-look-title">Live preview</h3><p class="card-workspace-only panel-sub">This is what people see when they scan your QR code. Save your edits to publish them.</p></div>
+                  <div id="contact-preview-links" class="card-workspace-only"></div>
+                </div>
                 <div id="contact-preview" class="contact-preview" data-card-theme="paper">
                   <div id="contact-preview-card" class="business-card-public">
                     <div class="business-card-logo" id="contact-preview-logo" hidden><img id="contact-logo-preview" alt="Logo preview" /></div>
@@ -106,6 +111,7 @@
               <button id="contact-save" class="btn btn-sm" type="submit">Create business card</button>
               <p id="contact-status" class="panel-sub" role="status"></p>
             </form>
+            </div>
             <div class="qr-domain-picker">
               <label class="qr-picker-select">Domain printed in the QR<select id="qr-domain" disabled></select></label>
               <p id="qr-domain-note" class="panel-sub" role="status"></p>
@@ -134,7 +140,7 @@
             <a id="card-full-analytics" href="/links">View full analytics</a>
           </section>
 
-          <section class="panel-card qr-editor" aria-label="QR preview and downloads">
+          <section id="card-qr-panel" class="panel-card qr-editor" aria-label="QR preview and downloads">
             <div class="qr-editor-preview">
               <div id="preview" class="qr-preview-lg"></div>
               <div class="qr-editor-note" id="preview-note" role="status">Choose a link to preview its code.</div>
