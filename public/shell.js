@@ -41,7 +41,9 @@ if (sidebar) {
     </div>
     <div class="sidebar-foot">
       <div class="su"><div id="su-name" class="su-name">Not available</div><div id="su-plan" class="su-plan">Free</div></div>
-      <a id="logout" href="#" class="su-logout" aria-label="Log out" title="Log out">⏻</a>
+      <button id="logout" type="button" class="su-logout">
+        ${icon('<path d="M9 4H4v12h5m3-9 3 3-3 3m-5-3h8"/>')}<span>Sign out</span>
+      </button>
     </div>`
 
   const themeButtons = sidebar.querySelectorAll('[data-theme-choice]')
@@ -50,7 +52,7 @@ if (sidebar) {
   syncTheme()
   window.addEventListener('ashrt-theme-change', syncTheme)
 
-  sidebar.addEventListener('click', (e) => {
+  sidebar.addEventListener('click', async (e) => {
     const choice = e.target.closest('[data-theme-choice]')
     if (choice) {
       window.AshrtTheme?.set(choice.dataset.themeChoice)
@@ -62,9 +64,19 @@ if (sidebar) {
       window.toast('That section is coming soon')
       return
     }
-    if (e.target.closest('#logout')) {
-      e.preventDefault()
-      fetch('/auth/logout', { method: 'POST' }).then(() => (window.location.href = '/'))
+    const logout = e.target.closest('#logout')
+    if (!logout || logout.disabled) return
+    const label = logout.querySelector('span')
+    logout.disabled = true
+    label.textContent = 'Signing out…'
+    try {
+      const res = await fetch('/auth/logout', { method: 'POST' })
+      if (!res.ok) throw new Error('Sign out failed')
+      window.location.replace('/')
+    } catch {
+      logout.disabled = false
+      label.textContent = 'Sign out'
+      window.toast('Could not sign out. Please try again.')
     }
   })
 }
