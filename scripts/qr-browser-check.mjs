@@ -34,6 +34,37 @@ try {
     assert.equal(jsQR(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height)?.data, 'https://ashrt.link', asset)
   }
   await logoPage.close()
+  // Use a mocked widget and a controlled client clock on both sides of the launch cutoff.
+  const widgetUrl = 'https://api.producthunt.com/widgets/embed-image/v1/follow.svg?product_id=1406634&theme=light'
+  const badgeContext = await browser.newContext({ viewport: { width: 390, height: 850 } })
+  try {
+    const badgePage = await badgeContext.newPage()
+    let widgetRequests = 0
+    let widgetUnavailable = false
+    await badgePage.route(widgetUrl, (route) => {
+      widgetRequests++
+      return widgetUnavailable
+        ? route.fulfill({ status: 503 })
+        : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 54"><rect width="250" height="54" fill="#fff"/></svg>' })
+    })
+    await badgePage.clock.setFixedTime(new Date('2026-12-07T07:59:00Z'))
+    await badgePage.goto(base, { waitUntil: 'load' })
+    const badge = badgePage.locator('#product-hunt-badge')
+    assert.equal(await badge.isVisible(), false)
+    assert.equal(widgetRequests, 0)
+    await badgePage.clock.setFixedTime(new Date('2026-12-07T08:01:00Z'))
+    await badgePage.reload({ waitUntil: 'load' })
+    await badge.locator('img').waitFor()
+    assert.equal(widgetRequests, 1)
+    assert.match(await badge.getAttribute('href'), /^https:\/\/www\.producthunt\.com\/products\/ashrt-link\?/)
+    widgetUnavailable = true
+    await badgePage.reload({ waitUntil: 'load' })
+    await badge.getByText('Follow Ashrt on Product Hunt', { exact: true }).waitFor()
+    assert.equal(await badge.locator('img').isVisible(), false)
+    assert.equal(widgetRequests, 2)
+  } finally {
+    await badgeContext.close()
+  }
   for (const width of [1280, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 850 }, acceptDownloads: true })
     const page = await context.newPage()

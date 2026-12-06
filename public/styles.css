@@ -2394,6 +2394,12 @@ details.rules summary {
 .home-page #tool .create-row button, .qr-market-page #tool .create-row button { flex: 0 0 auto; }
 .home-tool-links { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 15px; }
 .home-tool-links a { color: var(--accent); font-size: 13px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.home-launch-badge {
+  display: inline-flex; align-items: center; margin-top: 16px; max-width: 100%; min-height: 54px;
+  color: var(--accent); font-size: 13px; font-weight: 650; border-radius: 6px;
+}
+.home-launch-badge img { display: block; max-width: 100%; height: auto; }
+.home-launch-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .home-cover, .home-field-photo, .qr-market-photo { margin: 0; min-width: 0; }
 .home-cover img, .home-field-photo img, .qr-market-photo img {
   display: block; width: 100%; object-fit: cover; background: #23382d; border-radius: 8px;
