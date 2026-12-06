@@ -1,6 +1,8 @@
 import { DEFAULT_CARD_ACCENT, cardAccentInk, cardInitials, normalizeCardDesign } from './contact-design.js'
 
 const $ = (id) => document.getElementById(id)
+const cardsWorkspace = document.body.dataset.page === 'business-cards'
+const linkType = cardsWorkspace ? { type: 'business-card' } : {}
 
 let links = []
 let selected = null
@@ -23,6 +25,7 @@ const codeUrl = (slug, extra = {}) =>
 
 const canPrint = (link) => link && ['active', 'scheduled'].includes(link.status)
 const option = (label, value) => new Option(label, value)
+const chooseCodeNote = cardsWorkspace ? 'Choose a business card to preview its code.' : 'Choose a link to preview its code.'
 
 function setMode(mode) {
   for (const [name, panel] of [['existing', 'existing-panel'], ['new', 'new-panel'], ['contact', 'contact-panel']]) {
@@ -183,9 +186,9 @@ async function saveContactCard(event) {
 
 function renderLinks() {
   const select = $('qr-link')
-  select.replaceChildren(option('Choose a saved link', ''))
+  select.replaceChildren(option(cardsWorkspace ? 'Choose a business card' : 'Choose a saved link', ''))
   for (const link of links) {
-    const label = (link.contactCard ? 'Business card · ' : '') + (link.title ? link.title + ' · /' + link.slug : '/' + link.slug + ' · ' + link.url)
+    const label = (link.contactCard && !cardsWorkspace ? 'Business card · ' : '') + (link.title ? link.title + ' · /' + link.slug : '/' + link.slug + ' · ' + link.url)
     select.append(option(canPrint(link) ? label : label + ' (' + link.status + ')', link.slug))
   }
   select.value = links.some((link) => link.slug === selected?.slug) ? selected.slug : ''
@@ -196,10 +199,10 @@ function renderLinks() {
 async function fetchLinks({ more = false } = {}) {
   const request = ++listSequence
   $('qr-more').disabled = true
-  const params = new URLSearchParams({ limit: '30', q: currentSearch, cursor: String(more ? cursor : 0) })
+  const params = new URLSearchParams({ ...linkType, limit: '30', q: currentSearch, cursor: String(more ? cursor : 0) })
   try {
     const res = await fetch('/api/links?' + params)
-    if (!res.ok) throw new Error('Could not load your links. Try searching again.')
+    if (!res.ok) throw new Error(cardsWorkspace ? 'Could not load your business cards. Try searching again.' : 'Could not load your links. Try searching again.')
     const page = await res.json()
     if (request !== listSequence) return
     const keepInitial = initialSelection && !more && !currentSearch && selected?.slug === initialSlug
@@ -208,10 +211,11 @@ async function fetchLinks({ more = false } = {}) {
     if (keepInitial) selected = links.find((link) => link.slug === initialSlug)
     cursor = page.nextCursor ?? null
     if (!more && !links.some((link) => link.slug === selected?.slug)) {
-      selected = links.find(canPrint) || null
+      selected = links.find(canPrint) || (cardsWorkspace ? links[0] : null) || null
       updatePreview()
     }
-    $('qr-list-note').textContent = links.length ? '' : currentSearch ? 'No links match that search.' : 'No saved links yet. Use Create a new link to get started.'
+    const empty = cardsWorkspace ? 'No business cards yet. Choose New business card to get started.' : 'No saved links yet. Use Create a new link to get started.'
+    $('qr-list-note').textContent = links.length ? '' : currentSearch ? (cardsWorkspace ? 'No business cards match that search.' : 'No links match that search.') : empty
     renderLinks()
   } catch (err) {
     if (request === listSequence) $('qr-list-note').textContent = err.message
@@ -277,7 +281,58 @@ async function makeQrRequest(size, download = false) {
   return { blob: await res.blob(), target: res.headers.get('X-Qr-Target') }
 }
 
+let statsSlug = null
+let statsRequest = 0
+const metricNumber = new Intl.NumberFormat()
+const visitDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+async function updateCardDetails({ refresh = false } = {}) {
+  const link = selected?.contactCard ? selected : null
+  $('card-details').hidden = !link
+  if (!link) {
+    statsSlug = null
+    statsRequest++
+    return
+  }
+  const { slug, status, contactCard: card } = link
+  $('card-details-name').textContent = card.name
+  $('card-details-info').textContent = [
+    card.company && card.company !== card.name ? card.company : '',
+    card.title,
+    '/' + slug,
+    status[0].toUpperCase() + status.slice(1),
+  ].filter(Boolean).join(' · ')
+  $('card-full-analytics').href = '/link?' + new URLSearchParams({ slug })
+  if (!refresh && statsSlug === slug) return
+  statsSlug = slug
+  const request = ++statsRequest
+  $('card-stats-refresh').disabled = true
+  $('card-stats').hidden = true
+  $('card-stats-status').textContent = 'Loading card activity…'
+  try {
+    const res = await fetch('/api/links/' + encodeURIComponent(slug) + '/stats', { cache: 'no-store' })
+    if (!res.ok) throw new Error('Could not load card activity. Try Refresh stats.')
+    const summary = await res.json()
+    if (request !== statsRequest) return
+    const scans = summary.channels?.qr || 0
+    const visits = summary.clicks || 0
+    $('card-scans').textContent = metricNumber.format(scans)
+    $('card-link-opens').textContent = metricNumber.format(Math.max(0, visits - scans))
+    $('card-visits').textContent = metricNumber.format(visits)
+    $('card-unique').textContent = metricNumber.format(summary.visitors || 0)
+    $('card-stats-status').textContent = summary.lastClickAt
+      ? 'Last visit ' + visitDate.format(new Date(summary.lastClickAt))
+      : 'No visits recorded yet.'
+    $('card-stats').hidden = false
+  } catch {
+    if (request === statsRequest) $('card-stats-status').textContent = 'Could not load card activity. Try Refresh stats.'
+  } finally {
+    if (request === statsRequest) $('card-stats-refresh').disabled = false
+  }
+}
+
 async function updatePreview() {
+  void updateCardDetails()
   const seq = ++previewSequence
   ready = false
   updateActions()
@@ -291,7 +346,7 @@ async function updatePreview() {
   if (!canPrint(selected)) {
     $('preview-note').textContent = selected
       ? 'This link is ' + selected.status + '. Choose an active or scheduled link.'
-      : 'Choose a link to preview its code.'
+      : chooseCodeNote
     return
   }
   $('preview-note').textContent = 'Building preview…'
@@ -492,11 +547,17 @@ function wireEditor() {
 ;(async () => {
   const user = await window.shellReady
   if (!user) return
+  if (cardsWorkspace) {
+    $('qr-search').placeholder = 'Name, company, or short code'
+    $('qr-more').textContent = 'Load more business cards'
+    $('preview-note').textContent = chooseCodeNote
+  }
   $('existing-mode').onclick = () => setMode('existing')
   $('new-mode').onclick = () => { setMode('new'); $('qr-new-url').focus() }
   $('new-panel').addEventListener('submit', createLink)
   $('contact-mode').onclick = () => openContactForm()
   $('contact-edit').onclick = () => openContactForm(selected)
+  $('card-stats-refresh').onclick = () => updateCardDetails({ refresh: true })
   $('contact-panel').addEventListener('submit', saveContactCard)
   $('contact-panel').addEventListener('input', renderContactPreview)
   $('contact-logo-file').addEventListener('change', uploadContactLogo)
@@ -548,7 +609,7 @@ function wireEditor() {
   })()])
   if (initialSlug) {
     try {
-      const res = await fetch('/api/links?' + new URLSearchParams({ slug: initialSlug, limit: '1' }))
+      const res = await fetch('/api/links?' + new URLSearchParams({ ...linkType, slug: initialSlug, limit: '1' }))
       if (res.ok) selected = (await res.json()).links[0] || null
     } catch { /* regular picker can still load */ }
   }

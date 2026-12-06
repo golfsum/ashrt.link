@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Free Link Tracker - Track Clicks on Any URL | ashrt.link</title>
-    <meta name="description" content="Create a trackable link in seconds. Verify a free account to keep permanent links, manage them, and see detailed click analytics." />
+    <meta name="description" content="Create trackable short links, QR codes and digital business cards. See click and scan analytics, brand your cards, and update them without reprinting." />
     <link rel="canonical" href="https://www.ashrt.link/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
@@ -12,11 +12,11 @@
     <meta property="og:site_name" content="ashrt.link" />
     <meta property="og:url" content="https://www.ashrt.link/" />
     <meta property="og:title" content="Free Link Tracker - Track Clicks on Any URL" />
-    <meta property="og:description" content="Create trackable links and see how many visits you get, where traffic comes from, and what devices visitors use. Free accounts require email verification." />
-    <meta property="og:image" content="https://www.ashrt.link/images/business-card.webp" />
+    <meta property="og:description" content="Create trackable short links, QR codes and branded digital business cards. See visits and scans with a verified account." />
+    <meta property="og:image" content="https://www.ashrt.link/images/desert-detail-saguaro.webp" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Free Link Tracker - Track Clicks on Any URL" />
-    <meta name="twitter:description" content="Create trackable links with a verified free account and see detailed click analytics." />
+    <meta name="twitter:description" content="Track short links and QR scans, and make branded digital business cards." />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,15 +27,12 @@
     <div class="wrap">
       <header>
         <a class="logo" href="/">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="#14141b" stroke="#2a2a38" />
-            <path d="M13 19l6-6M12.5 14.5l-2 2a3.5 3.5 0 0 0 5 5l2-2M19.5 17.5l2-2a3.5 3.5 0 0 0-5-5l-2 2"
-              fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" />
-          </svg>
-          ashrt<span class="dot">.link</span>
+          <img class="ashrt-mark" src="/favicon.svg?v=2" width="26" height="26" alt="" />
+          <span class="ashrt-wordmark">ashrt<span class="dot">.link</span></span>
         </a>
         <nav id="nav" class="nav" aria-label="Main navigation">
           <a href="/qr-code-generator">QR codes</a>
+          <a href="/digital-business-cards">Business cards</a>
           <a href="/pricing">Pricing</a>
           <a class="nav-action" href="/login">Log in</a>
         </nav>
@@ -97,12 +94,12 @@
           </div>
         </div>
       </div>
-      <div class="home-tool-links"><a href="/qr-code-generator">Make a QR code</a><a href="/utm-link-tracker">Build a campaign link</a></div>
+      <div class="home-tool-links"><a href="/qr-code-generator">Make a QR code</a><a href="/digital-business-cards">Create a digital business card</a><a href="/utm-link-tracker">Build a campaign link</a></div>
         </div>
         <figure class="home-cover">
-          <img src="/images/business-card.webp" width="1400" height="933" fetchpriority="high"
-            alt="Cream Desert Detail business cards on a forest green desk, showing the same lightning bolt on the front card and inside the quote QR code" />
-          <figcaption><span>DESERT DETAIL MOCKUP</span><span>Lightning bolt inside the QR</span></figcaption>
+          <img src="/images/desert-detail-saguaro.webp" width="1400" height="933" fetchpriority="high"
+            alt="Cream Desert Detail business cards on a forest green desk, showing the same saguaro cactus logo on the front card and inside the quote QR code" />
+          <figcaption><span>DESERT DETAIL MOCKUP</span><span>Saguaro logo inside the QR</span></figcaption>
         </figure>
       </section>
 
@@ -117,6 +114,7 @@
           <p class="site-overline">MADE FOR PRINT</p>
           <h2 id="print-heading">Print it once.<br />Change the link later.</h2>
           <p>Use a code on a menu, a business card, or a sign. If the menu or booking page moves, update the destination without ordering another print run.</p>
+          <p>Need a card people can save to their phone? <a href="/digital-business-cards">Make a digital business card</a> with your logo, contact details and scan stats.</p>
           <div class="home-qr-example">
             <img src="/brand-qr-sample.svg" width="80" height="80" loading="lazy" alt="Scannable demo QR code that opens the QR generator" />
             <div>
@@ -228,6 +226,7 @@
         <span class="foot-links">
           <a href="/pricing">Pricing</a> &middot;
           <a href="/qr-code-generator">QR generator</a> &middot;
+          <a href="/digital-business-cards">Digital business cards</a> &middot;
           <a href="/utm-link-tracker">UTM builder</a> &middot;
           <a href="/bitly-alternative">vs Bitly</a> &middot;
           <a href="/privacy">Privacy</a> &middot;
@@ -245,7 +244,8 @@
       "url": "https://www.ashrt.link/",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Any",
-      "description": "Free link tracker. Create a trackable short link and see how many visits you get, where traffic comes from, and what devices visitors use.",
+      "description": "Trackable short links, editable QR codes and branded digital business cards with contact saving and scan analytics.",
+      "featureList": ["Trackable short links", "QR codes with PNG and SVG downloads", "Digital business cards with Save Contact", "QR scan and link visit analytics", "Verified custom domains on eligible plans"],
       "offers": {
         "@type": "Offer",
         "price": "0",

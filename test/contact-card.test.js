@@ -1,4 +1,4 @@
-import test, { before, after } from 'node:test'
+import test, { before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,13 +9,15 @@ const dir = mkdtempSync(join(tmpdir(), 'ashrt-contact-'))
 process.env.ASHRT_DATA_DIR = dir
 process.env.SESSION_SECRET = 'contact-test-secret-0123456789'
 process.env.BASE_URL = 'http://localhost:4999'
-let app, request, store, users
+let app, request, store, users, resetRateLimits
 before(async () => {
   request = (await import('supertest')).default
   app = (await import('../server.js')).default
   ;({ store, users } = await import('../store.js'))
+  ;({ _resetMemory: resetRateLimits } = await import('../lib/ratelimit.js'))
 })
 after(() => rmSync(dir, { recursive: true, force: true }))
+beforeEach(() => resetRateLimits())
 
 async function account(email) {
   const res = await request(app).post('/auth/register').send({ email, password: 'local-contact-test-123' })
@@ -166,4 +168,34 @@ test('business card logo and design are public only on the card and survive ordi
   await request(app).patch(apiPath).set('Cookie', owner.cookie).send({ status: 'disabled' })
   assert.equal((await request(app).get(cardPath + '/logo')).status, 404)
   assert.equal((await request(app).get(cardPath + '/logo').set('Cookie', owner.cookie)).status, 200)
+})
+
+test('the dedicated workspace is private and filters business cards before pagination', async () => {
+  const workspace = await request(app).get('/business-cards')
+  assert.equal(workspace.status, 200)
+  assert.match(workspace.headers['x-robots-tag'], /noindex/)
+  assert.match(workspace.text, /<body data-page="business-cards">/)
+  assert.match(workspace.text, /<title>Digital Business Cards/)
+  assert.equal((await request(app).get('/api/links?type=business-card')).status, 401)
+  const owner = await account('card-workspace@example.com')
+  const other = await account('other-workspace@example.com')
+  const create = (body, cookie = owner.cookie) => request(app).post('/api/links').set('Cookie', cookie).send(body)
+  assert.equal((await create({ url: 'https://example.com', alias: 'business-cards' })).status, 409)
+  assert.equal((await create({ contactCard: { ...card, company: 'Workspace Detail Studio' } })).status, 200)
+  assert.equal((await create({ contactCard: { ...card, name: 'Another card' } })).status, 200)
+  assert.equal((await create({ contactCard: card }, other.cookie)).status, 200)
+  assert.equal((await create({ url: 'https://example.com', title: 'ordinary link' })).status, 200)
+  const list = (query, cookie = owner.cookie) => request(app).get('/api/links').query(query).set('Cookie', cookie)
+  const first = await list({ type: 'business-card', limit: 1 })
+  assert.equal(first.body.total, 2)
+  assert.equal(first.body.nextCursor, 1)
+  assert.ok(first.body.links[0].contactCard)
+  const next = await list({ type: 'business-card', limit: 1, cursor: 1 })
+  assert.notEqual(next.body.links[0].slug, first.body.links[0].slug)
+  assert.equal(next.body.nextCursor, null)
+  const search = await list({ type: 'business-card', q: 'Workspace Detail' })
+  assert.equal(search.body.total, 1)
+  assert.equal(search.body.links[0].contactCard.company, 'Workspace Detail Studio')
+  assert.equal((await list({ q: 'ordinary link' })).body.total, 1, 'the QR picker still sees regular links')
+  assert.equal((await list({ type: 'business-card', slug: first.body.links[0].slug }, other.cookie)).body.total, 0)
 })

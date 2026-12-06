@@ -17,27 +17,32 @@
       <main class="main">
         <div class="main-inner">
           <header class="topbar">
-            <div>
+            <div class="qr-workspace-only">
               <h1>QR Codes</h1>
               <p class="sub">
                 Every link has a code. It points at the short link, so you can change where it goes
                 after it is printed.
               </p>
             </div>
+            <div class="card-workspace-only">
+              <h1>Digital Business Cards</h1>
+              <p class="sub">Create a branded contact page people can save to their phone. Update it anytime without reprinting the QR code.</p>
+            </div>
           </header>
 
           <section class="panel-card qr-picker">
             <div class="qr-mode">
-              <button id="existing-mode" class="btn btn-sm" type="button" aria-pressed="true">Use an existing link</button>
-              <button id="new-mode" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Create a new link</button>
-              <button id="contact-mode" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Digital business card</button>
+              <button id="existing-mode" class="btn btn-sm" type="button" aria-pressed="true"><span class="qr-workspace-only">Use an existing link</span><span class="card-workspace-only">Saved business cards</span></button>
+              <button id="new-mode" class="btn btn-ghost btn-sm qr-workspace-only" type="button" aria-pressed="false">Create a new link</button>
+              <button id="contact-mode" class="btn btn-ghost btn-sm" type="button" aria-pressed="false"><span class="qr-workspace-only">Digital business card</span><span class="card-workspace-only">New business card</span></button>
             </div>
             <div id="existing-panel">
+              <p class="card-workspace-only sub">Select a saved card to edit its contact details, open its public page, or download its QR code.</p>
               <form id="qr-search-form" class="qr-field-grid">
-                <label>Find a saved link<input id="qr-search" type="search" placeholder="Name, short code, or website" /></label>
+                <div class="qr-search-field"><label for="qr-search">Find a saved link</label><input id="qr-search" type="search" placeholder="Name, short code, or website" /></div>
                 <button class="btn btn-ghost btn-sm" type="submit">Search</button>
               </form>
-              <label class="qr-picker-select">Saved link<select id="qr-link" disabled></select></label>
+              <div class="qr-picker-select"><label for="qr-link">Saved link</label><select id="qr-link" disabled></select></div>
               <button id="qr-more" class="link-btn" type="button" hidden>Load more links</button>
               <p id="qr-list-note" class="panel-sub" role="status"></p>
             </div>
@@ -53,6 +58,7 @@
             <form id="contact-panel" class="qr-new-form" hidden>
               <div>
                 <h2 id="contact-form-title">Create a digital business card</h2>
+                <a class="qr-workspace-only card-manage-link" href="/business-cards">Manage your digital business cards</a>
                 <p class="panel-sub">The details you enter become public to anyone with the link. You can edit them later without changing the QR code.</p>
               </div>
               <div class="qr-field-grid">
@@ -104,7 +110,28 @@
               <label class="qr-picker-select">Domain printed in the QR<select id="qr-domain" disabled></select></label>
               <p id="qr-domain-note" class="panel-sub" role="status"></p>
               <a href="/settings">Manage custom domains</a>
+              <a class="card-workspace-only card-back-link" href="/qr">Open QR Codes</a>
             </div>
+          </section>
+
+          <section id="card-details" class="panel-card card-details" aria-labelledby="card-details-title" hidden>
+            <div class="card-details-head">
+              <div>
+                <h2 id="card-details-title">Business card activity</h2>
+                <p id="card-details-name" class="card-details-name"></p>
+                <p id="card-details-info" class="panel-sub"></p>
+              </div>
+              <button id="card-stats-refresh" class="btn btn-ghost btn-sm" type="button">Refresh stats</button>
+            </div>
+            <dl id="card-stats" class="card-metrics" hidden>
+              <div><dt>QR scans</dt><dd id="card-scans"></dd></div>
+              <div><dt>Link opens</dt><dd id="card-link-opens"></dd></div>
+              <div><dt>Total visits</dt><dd id="card-visits"></dd></div>
+              <div><dt>Unique visitors</dt><dd id="card-unique"></dd></div>
+            </dl>
+            <p id="card-stats-status" class="panel-sub" role="status"></p>
+            <p class="card-stats-foot panel-sub">All-time activity from the tracked short link. Bot and link preview traffic is excluded. Viewing the contact page directly or saving the contact does not count.</p>
+            <a id="card-full-analytics" href="/links">View full analytics</a>
           </section>
 
           <section class="panel-card qr-editor" aria-label="QR preview and downloads">

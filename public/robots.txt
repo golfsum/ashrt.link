@@ -16,6 +16,7 @@ Disallow: /analytics/
 Disallow: /campaigns
 Disallow: /qr$
 Disallow: /qr/
+Disallow: /business-cards
 Disallow: /settings
 Disallow: /account
 Disallow: /developers

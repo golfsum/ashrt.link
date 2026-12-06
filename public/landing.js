@@ -21,8 +21,8 @@ async function init() {
   }
 
   if ($('nav')) $('nav').innerHTML = user
-    ? `<a href="/qr-code-generator">QR codes</a><a class="nav-action" href="/dashboard">Dashboard</a>`
-    : `<a href="/qr-code-generator">QR codes</a><a href="/pricing">Pricing</a><a class="nav-action" href="/login">Log in</a>`
+    ? `<a href="/qr-code-generator">QR codes</a><a href="/digital-business-cards">Business cards</a><a class="nav-action" href="/dashboard">Dashboard</a>`
+    : `<a href="/qr-code-generator">QR codes</a><a href="/digital-business-cards">Business cards</a><a href="/pricing">Pricing</a><a class="nav-action" href="/login">Log in</a>`
 
   // Custom aliases need an account. Show the field either way so people can see
   // what an account gets them, but say so plainly rather than hiding it.

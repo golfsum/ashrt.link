@@ -1,7 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import crypto from 'node:crypto'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import dotenv from 'dotenv'
@@ -335,7 +335,7 @@ app.use(
  * asks; this header is what actually keeps them out of a search index.
  */
 const NOINDEX_PREFIXES = [
-  '/dashboard', '/links', '/link', '/analytics', '/campaigns', '/qr',
+  '/dashboard', '/links', '/link', '/analytics', '/campaigns', '/qr', '/business-cards',
   '/settings', '/account', '/developers', '/admin', '/track',
   '/api', '/auth', '/login', '/signup', '/card',
 ]
@@ -421,7 +421,7 @@ app.use(async (req, res, next) => {
 const ROUTE_NAMES = [
   'api', 'auth', 'admin', 'login', 'signup', 'logout', 'dashboard', 'account',
   'health', 'privacy', 'terms', 'links', 'link', 'analytics', 'qr', 'campaigns',
-  'billing', 'settings', 'developers', 'report', 'track', 'claim', 'pricing', 'card',
+  'billing', 'settings', 'developers', 'report', 'track', 'claim', 'pricing', 'card', 'business-cards',
   'about', 'contact', 'blog', 'docs', 'help', 'support', 'status', 'app', 'www',
   'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon.svg',
 ]
@@ -1885,7 +1885,12 @@ app.get('/api/links', requireUser, requireScope('links:read'), async (req, res) 
 
   let list = all
   if (slug) list = list.filter((l) => l.slug === slug)
-  if (q) list = list.filter((l) => l.slug.toLowerCase().includes(q) || (l.url || '').toLowerCase().includes(q) || (l.title || '').toLowerCase().includes(q))
+  const cardsOnly = req.query.type === 'business-card'
+  if (cardsOnly) list = list.filter((l) => l.contactCard)
+  if (q) {
+    list = list.filter((l) => l.slug.toLowerCase().includes(q) || (l.url || '').toLowerCase().includes(q) ||
+      (l.title || '').toLowerCase().includes(q) || (cardsOnly && (l.contactCard.company || '').toLowerCase().includes(q)))
+  }
   if (status) list = list.filter((l) => effectiveStatus(l) === status)
   if (campaign) list = list.filter((l) => l.campaign === campaign)
   if (tag) list = list.filter((l) => (l.tags || []).includes(tag))
@@ -1916,7 +1921,7 @@ app.patch('/api/links/:slug', requireUser, requireScope('links:write'), async (r
   if (link.owner !== req.user.id) return res.status(403).json({ error: 'Not your link' })
 
   if (link.contactCard && (req.body?.url !== undefined || req.body?.rules !== undefined)) {
-    return res.status(400).json({ error: 'Edit this business card in QR Codes. Its printed link stays the same.' })
+    return res.status(400).json({ error: 'Edit this card in Digital Business Cards or QR Codes. Its printed link stays the same.' })
   }
   if (Object.hasOwn(req.body || {}, 'contactCard')) {
     if (!link.contactCard) return res.status(400).json({ error: 'Create a new digital business card instead of converting this link.' })
@@ -3408,6 +3413,7 @@ const LANDING_PATHS = new Set([
   '/utm-link-tracker',
   '/qr-code-tracking',
   '/qr-code-generator',
+  '/digital-business-cards',
   '/bitly-alternative',
   '/pricing',
 ])
@@ -3463,6 +3469,7 @@ const PUBLIC_PAGES = [
   { path: '/utm-link-tracker', priority: '0.8', changefreq: 'monthly' },
   { path: '/qr-code-tracking', priority: '0.8', changefreq: 'monthly' },
   { path: '/qr-code-generator', priority: '0.8', changefreq: 'monthly' },
+  { path: '/digital-business-cards', priority: '0.8', changefreq: 'monthly' },
   { path: '/bitly-alternative', priority: '0.7', changefreq: 'monthly' },
   { path: '/report', priority: '0.3', changefreq: 'yearly' },
   { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
@@ -3507,6 +3514,16 @@ app.get(/^\/admin(\/.*)?$/, (req, res, next) => {
   if (!isAdmin(req.user)) return res.status(404).type('html').send(notFoundPage())
   res.set('Cache-Control', 'no-store')
   next()
+})
+
+// Both workspaces use one editor template so design and export behavior stay in sync.
+const businessCardsPage = readFileSync(join(PUBLIC_DIR, 'qr.html'), 'utf8')
+  .replace('<title>QR Codes · ashrt.link</title>', '<title>Digital Business Cards · ashrt.link</title>')
+  .replace('<body data-page="qr">', '<body data-page="business-cards">')
+  .replace('>Find a saved link</label>', '>Find a business card</label>')
+  .replace('>Saved link</label>', '>Saved business card</label>')
+app.get('/business-cards', (_req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).type('html').send(businessCardsPage)
 })
 
 app.use(

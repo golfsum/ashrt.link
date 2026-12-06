@@ -233,7 +233,7 @@ function openEdit(slug) {
   const l = links.find((x) => x.slug === slug)
   if (!l) return
   if (l.contactCard) {
-    window.location.href = '/qr?' + new URLSearchParams({ slug, edit: 'contact' })
+    window.location.href = '/business-cards?' + new URLSearchParams({ slug, edit: 'contact' })
     return
   }
   editingSlug = slug

@@ -410,7 +410,7 @@ test('private surfaces are served noindex', async () => {
 })
 
 test('public pages stay indexable', async () => {
-  for (const path of ['/', '/report', '/privacy', '/terms']) {
+  for (const path of ['/', '/report', '/privacy', '/terms', '/digital-business-cards']) {
     const res = await request(app).get(path)
     assert.equal(res.headers['x-robots-tag'], undefined, `${path} should be indexable`)
   }
@@ -450,6 +450,15 @@ test('the sitemap lists public pages and no private ones', async () => {
   for (const secret of ['/dashboard', '/admin', '/track', '/api', '/login', '/signup']) {
     assert.ok(!res.text.includes(`<loc>http://localhost:4999${secret}`), `${secret} must not be in the sitemap`)
   }
+})
+
+test('the sitemap advertises the public business card page, not the private workspace', async () => {
+  const sitemap = await request(app).get('/sitemap.xml')
+  assert.match(sitemap.text, /\/digital-business-cards<\/loc>/)
+  assert.doesNotMatch(sitemap.text, /\/business-cards<\/loc>/)
+  const page = await request(app).get('/digital-business-cards')
+  assert.match(page.text, /rel="canonical" href="https:\/\/www\.ashrt\.link\/digital-business-cards"/)
+  assert.match(page.text, /Save Contact/)
 })
 
 test('the sitemap does not advertise a page that does not exist', async () => {

@@ -2460,8 +2460,6 @@ html[data-app-theme="light"] {
   --workspace-hover: #e8ece2;
   --workspace-selected: #dce9dc;
   --action-ink: #fffefa;
-  --brand-icon-bg: #185540;
-  --brand-icon-ink: #fffefa;
   --workspace-shadow: 0 1px 2px #17291d0a;
   --verify-bg: #f8efd2;
   --verify-ink: #603c13;
@@ -2486,8 +2484,6 @@ html[data-app-theme="dark"] {
   --workspace-hover: #272d35;
   --workspace-selected: #2c3745;
   --action-ink: #1a2532;
-  --brand-icon-bg: #d7dfeb;
-  --brand-icon-ink: #263343;
   --workspace-shadow: 0 1px 2px #0c101840;
   --verify-bg: #37281b;
   --verify-ink: #ffe3ad;
@@ -2633,3 +2629,36 @@ a.business-card-save:hover { text-decoration: underline; }
 .qr-picker .contact-checkbox { display: flex; align-items: center; }
 .qr-picker .contact-checkbox input { width: auto; }
 .qr-contact-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+
+/* The dedicated business-card workspace shares the QR editor and its styles. */
+body:not([data-page="business-cards"]) .card-workspace-only,
+body[data-page="business-cards"] .qr-workspace-only { display: none; }
+.qr-picker .card-manage-link { display: inline-block; margin-top: 6px; }
+.qr-picker .card-back-link { margin-inline-start: 10px; }
+body[data-page="business-cards"] #existing-panel > .sub { margin: 0 0 8px; }
+.qr-picker-select > label + select { margin-top: 6px; width: 100%; }
+.qr-search-field { display: grid; gap: 6px; min-width: 0; }
+
+
+/* One Ashrt mark everywhere, with a subtle edge against the dark sidebar. */
+.ashrt-mark { width: 26px; height: 26px; flex: 0 0 26px; display: block; border-radius: 6px; }
+.ashrt-wordmark { white-space: nowrap; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.tool-page .logo .ashrt-mark, .sidebar .brand .ashrt-mark { margin-inline-end: 8px; }
+.sidebar .brand { gap: 0; }
+html[data-app-theme="dark"] .sidebar .ashrt-mark { outline: 1px solid #7aa190; outline-offset: -1px; }
+html[data-app-theme="dark"] .sidebar .ashrt-wordmark .dot { color: #b8cbe4; }
+
+.card-details { display: grid; gap: 12px; min-width: 0; }
+.card-details-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.card-details h2 { margin: 0 0 4px; font-size: 17px; }
+.card-details-name { font-weight: 650; overflow-wrap: anywhere; }
+.card-details #card-details-info { margin-top: 3px; overflow-wrap: anywhere; }
+.card-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr)); gap: 8px; margin: 0; }
+.card-metrics > div { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 10px; }
+.card-metrics dt { font-size: 12px; color: var(--muted); }
+.card-metrics dd { font-size: 22px; font-weight: 650; margin: 4px 0 0; overflow-wrap: anywhere; }
+.card-details .panel-sub { font-size: 13px; }
+.card-details a { justify-self: start; font-size: 13px; }
+
+.business-marketing-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.business-marketing-page .qr-market-photo { align-self: center; }

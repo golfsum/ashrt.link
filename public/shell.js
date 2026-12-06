@@ -6,6 +6,7 @@ const NAV = [
   { id: 'links', label: 'Links', icon: '<path d="m8 12 4-4m-4.5.5-2 2a3 3 0 0 0 4 4l2-2m1-1 2-2a3 3 0 0 0-4-4l-2 2"/>', href: '/links' },
   { id: 'analytics', label: 'Analytics', icon: '<path d="M4 4v12h12M7 13v-3m4 3V6m4 7V8"/>', href: '/analytics' },
   { id: 'qr', label: 'QR Codes', icon: '<path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h3v3h-5z"/>', href: '/qr' },
+  { id: 'business-cards', label: 'Digital Business Cards', icon: '<rect x="2.5" y="4" width="15" height="12" rx="2"/><circle cx="7" cy="9" r="1.5"/><path d="M4.7 13c.5-2 4-2 4.5 0M11 8.5h4m-4 3h3"/>', href: '/business-cards' },
   { id: 'campaigns', label: 'Campaigns', icon: '<circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="3"/><path d="M10 10h.01"/>', href: '/campaigns' },
   { id: 'api', label: 'API', icon: '<path d="m7 5-5 5 5 5m6-10 5 5-5 5m-2-11-2 12"/>', href: '/developers' },
   { id: 'billing', label: 'Billing', icon: '<rect x="3" y="5" width="14" height="10" rx="2"/><path d="M3 8h14m-11 4h3"/>', href: '/account' },
@@ -27,12 +28,8 @@ if (sidebar) {
 
   sidebar.innerHTML = `
     <a class="brand" href="/">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="var(--brand-icon-bg)" />
-        <path d="M13 19l6-6M12.5 14.5l-2 2a3.5 3.5 0 0 0 5 5l2-2M19.5 17.5l2-2a3.5 3.5 0 0 0-5-5l-2 2"
-          fill="none" stroke="var(--brand-icon-ink)" stroke-width="2" stroke-linecap="round" />
-      </svg>
-      ashrt<span class="dot">.link</span>
+      <img class="ashrt-mark" src="/favicon.svg?v=2" width="26" height="26" alt="" />
+      <span class="ashrt-wordmark">ashrt<span class="dot">.link</span></span>
     </a>
     <nav class="side-nav" aria-label="Workspace">${navHtml}</nav>
     <div class="theme-control">
