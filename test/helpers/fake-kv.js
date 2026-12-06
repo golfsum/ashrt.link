@@ -63,6 +63,25 @@ export function createFakeKV() {
     if (failCheck && failCheck(cmd)) throw new Error(`fake-kv: injected failure on ${op}`)
 
     switch (op) {
+      case 'EVAL': {
+        if (!String(args[0]).includes('ashrt:commit-click') || args[1] !== 5) {
+          throw new Error('fake-kv: unsupported script')
+        }
+        const [links, days, owners, linkUv, ownerUv, slug, expected, next, day, owner, bot, id] = args.slice(2)
+        const current = run(['HGET', links, slug])
+        if (!current) return [0]
+        if (current !== expected) return [0, current]
+        run(['HSET', links, slug, next])
+        if (bot !== '1') {
+          run(['HINCRBY', days, day, 1])
+          if (owner) run(['HINCRBY', owners, owner, 1])
+          if (id) {
+            run(['PFADD', linkUv, id])
+            if (owner) run(['PFADD', ownerUv, id])
+          }
+        }
+        return [1]
+      }
       case 'HSET': {
         const h = asHash(args[0])
         for (let i = 1; i < args.length; i += 2) h.set(String(args[i]), String(args[i + 1]))

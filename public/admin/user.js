@@ -70,7 +70,7 @@ function render() {
       <div class="kv">
         <div><span>Plan</span><span>${escapeHtml(u.plan)}</span></div>
         <div><span>Subscription</span><span>${escapeHtml(u.subscriptionStatus || 'none')}</span></div>
-        <div><span>Stripe customer</span><span class="mono">${escapeHtml(u.stripeCustomerId || '—')}</span></div>
+        <div><span>Stripe customer</span><span class="mono">${escapeHtml(u.stripeCustomerId || 'Not available')}</span></div>
         <div><span>API key</span><span>${u.hasApiKey ? `present, created ${fmtDate(u.apiKeyCreatedAt)}` : 'none'}${u.apiDisabled ? ' (disabled)' : ''}</span></div>
         <div><span>Sign-in</span><span>${escapeHtml(u.provider)}</span></div>
       </div>

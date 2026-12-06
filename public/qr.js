@@ -1,121 +1,303 @@
 const $ = (id) => document.getElementById(id)
 
 let links = []
+let selected = null
+let selectedDomain = 'canonical'
+let domains = []
+let cursor = null
+let currentSearch = ''
 let entitled = false
 let style = null
-let saved = null
+let logoBusy = false
+let previewSequence = 0
+let listSequence = 0
+let ready = false
+let exportBusy = false
+const initialSlug = new URLSearchParams(window.location.search).get('slug')
+let initialSelection = Boolean(initialSlug)
 
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[c])
-}
-
-/**
- * The URL for one link's code.
- *
- * Addressed by short code rather than by URL, so the server decides which host
- * the code encodes (a branded domain, when the account has one) and adds the
- * marker that tells a scan apart from a click.
- */
 const codeUrl = (slug, extra = {}) =>
-  '/api/qr?' + new URLSearchParams({ slug, ...extra }).toString()
+  '/api/qr?' + new URLSearchParams({ slug, domain: selectedDomain, ...extra }).toString()
 
-/* -------------------------------- the grid -------------------------------- */
+const canPrint = (link) => link && ['active', 'scheduled'].includes(link.status)
+const option = (label, value) => new Option(label, value)
 
-function render() {
-  $('empty').hidden = links.length > 0
-  $('grid').innerHTML = links
-    .map(
-      (l) => `<div class="qr-card">
-        <div class="qr-img"><img src="${codeUrl(l.slug, { v: String(version) })}" alt="QR code for ${escapeHtml(l.slug)}" loading="lazy" /></div>
-        <div class="qr-slug mono">/${escapeHtml(l.slug)}</div>
-        <div class="qr-url">${escapeHtml(String(l.shortUrl).replace(/^https?:\/\//, ''))}</div>
-        ${
-          l.scans
-            ? `<div class="qr-scans">${Number(l.scans).toLocaleString()} scan${l.scans === 1 ? '' : 's'}</div>`
-            : '<div class="qr-scans qr-scans-none">No scans yet</div>'
-        }
-        <div class="qr-card-actions">
-          <button class="btn btn-ghost btn-sm" data-png="${escapeHtml(l.slug)}">PNG</button>
-          <a class="btn btn-ghost btn-sm" href="${codeUrl(l.slug, { download: '1', name: l.slug })}">SVG</a>
-          <button class="btn btn-ghost btn-sm" data-print="${escapeHtml(l.slug)}">Print</button>
-        </div>
-      </div>`,
-    )
-    .join('')
-
-  $('grid').querySelectorAll('[data-png]').forEach((b) => (b.onclick = () => downloadPng(b.dataset.png, b)))
-  $('grid').querySelectorAll('[data-print]').forEach((b) => (b.onclick = () => printCode(b.dataset.print)))
-}
-
-/** Bumped whenever the style changes, so browsers do not show the old code. */
-let version = 0
-
-/* ------------------------------- downloading ------------------------------ */
-
-/**
- * PNG, rendered from the SVG in the browser.
- *
- * The styled code is drawn as SVG on the server; turning it into a PNG here
- * means any resolution is available without a rasteriser on the server, and the
- * high-resolution export people need for print is just a bigger canvas.
- */
-async function downloadPng(slug, btn, px = 1024) {
-  const label = btn.textContent
-  btn.disabled = true
-  btn.textContent = '…'
-  try {
-    const res = await fetch(codeUrl(slug, { size: String(px) }))
-    const svg = await res.text()
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-
-    const img = new Image()
-    img.decoding = 'sync'
-    await new Promise((resolve, reject) => {
-      img.onload = resolve
-      img.onerror = reject
-      img.src = url
-    })
-
-    const canvas = document.createElement('canvas')
-    canvas.width = img.width || px
-    canvas.height = img.height || px
-    const ctx = canvas.getContext('2d')
-    // A transparent background stays transparent; anything else was already
-    // painted into the SVG.
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    URL.revokeObjectURL(url)
-
-    const a = document.createElement('a')
-    a.href = canvas.toDataURL('image/png')
-    a.download = `${slug}.png`
-    a.click()
-  } catch {
-    window.toast('Could not build the PNG. The SVG download always works.')
-  } finally {
-    btn.disabled = false
-    btn.textContent = label
+function setMode(mode) {
+  for (const [name, panel] of [['existing', 'existing-panel'], ['new', 'new-panel'], ['contact', 'contact-panel']]) {
+    const active = mode === name
+    $(panel).hidden = !active
+    $(name + '-mode').setAttribute('aria-pressed', String(active))
+    $(name + '-mode').classList.toggle('btn-ghost', !active)
   }
 }
 
-function printCode(slug) {
-  const w = window.open('', '_blank', 'width=420,height=560')
-  if (!w) return
-  w.document.write(
-    `<title>QR ${escapeHtml(slug)}</title>
-     <body style="font-family:system-ui,sans-serif;text-align:center;padding:40px">
-       <img src="${codeUrl(slug, { size: '600' })}" style="width:260px" />
-       <p style="font-family:monospace">/${escapeHtml(slug)}</p>
-     </body>`,
-  )
-  w.document.close()
-  w.focus()
-  setTimeout(() => w.print(), 400)
+let editingCard = null
+function openContactForm(link = null) {
+  editingCard = link?.contactCard ? link : null
+  const form = $('contact-panel')
+  form.reset()
+  if (editingCard) {
+    for (const key of ['name', 'company', 'title', 'phone', 'email', 'website']) {
+      form.elements[key].value = editingCard.contactCard[key] || ''
+    }
+    form.elements.text.checked = editingCard.contactCard.text === true
+  }
+  $('contact-alias-field').hidden = Boolean(editingCard)
+  $('contact-form-title').textContent = editingCard ? 'Edit digital business card' : 'Create a digital business card'
+  $('contact-save').textContent = editingCard ? 'Save contact details' : 'Create business card'
+  $('contact-status').textContent = ''
+  setMode('contact')
+  $('contact-name').focus()
 }
 
-/* -------------------------------- the editor ------------------------------ */
+async function saveContactCard(event) {
+  event.preventDefault()
+  const button = $('contact-save')
+  if (button.disabled) return
+  button.disabled = true
+  const status = $('contact-status')
+  const target = editingCard
+  const form = new FormData($('contact-panel'))
+  const contactCard = Object.fromEntries(['name', 'company', 'title', 'phone', 'email', 'website']
+    .map((key) => [key, String(form.get(key) || '').trim()]))
+  contactCard.text = form.has('text')
+  status.textContent = 'Saving business card…'
+  try {
+    const res = await fetch(target ? '/api/links/' + encodeURIComponent(target.slug) : '/api/links', {
+      method: target ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contactCard, ...(!target ? { alias: form.get('alias') } : {}) }),
+    })
+    const link = await res.json()
+    if (!res.ok) throw new Error(link.error || 'Could not save this business card.')
+    editingCard = null
+    initialSelection = false
+    selected = link
+    links = [link, ...links.filter((item) => item.slug !== link.slug)]
+    currentSearch = ''
+    $('qr-search').value = ''
+    setMode('existing')
+    renderLinks()
+    updatePreview()
+    await fetchLinks()
+    window.toast(target ? 'Contact details updated' : 'Business card created')
+  } catch (err) {
+    status.textContent = err.message
+  } finally {
+    button.disabled = false
+  }
+}
+
+function renderLinks() {
+  const select = $('qr-link')
+  select.replaceChildren(option('Choose a saved link', ''))
+  for (const link of links) {
+    const label = (link.contactCard ? 'Business card · ' : '') + (link.title ? link.title + ' · /' + link.slug : '/' + link.slug + ' · ' + link.url)
+    select.append(option(canPrint(link) ? label : label + ' (' + link.status + ')', link.slug))
+  }
+  select.value = links.some((link) => link.slug === selected?.slug) ? selected.slug : ''
+  select.disabled = !links.length
+  $('qr-more').hidden = cursor === null
+}
+
+async function fetchLinks({ more = false } = {}) {
+  const request = ++listSequence
+  $('qr-more').disabled = true
+  const params = new URLSearchParams({ limit: '30', q: currentSearch, cursor: String(more ? cursor : 0) })
+  try {
+    const res = await fetch('/api/links?' + params)
+    if (!res.ok) throw new Error('Could not load your links. Try searching again.')
+    const page = await res.json()
+    if (request !== listSequence) return
+    const keepInitial = initialSelection && !more && !currentSearch && selected?.slug === initialSlug
+    const entries = more ? links.concat(page.links) : keepInitial ? [selected, ...page.links] : page.links
+    links = [...new Map(entries.map((link) => [link.slug, link])).values()]
+    if (keepInitial) selected = links.find((link) => link.slug === initialSlug)
+    cursor = page.nextCursor ?? null
+    if (!more && !links.some((link) => link.slug === selected?.slug)) {
+      selected = links.find(canPrint) || null
+      updatePreview()
+    }
+    $('qr-list-note').textContent = links.length ? '' : currentSearch ? 'No links match that search.' : 'No saved links yet. Use Create a new link to get started.'
+    renderLinks()
+  } catch (err) {
+    if (request === listSequence) $('qr-list-note').textContent = err.message
+  } finally {
+    if (request === listSequence) $('qr-more').disabled = false
+  }
+}
+
+function updateDomainNote() {
+  const domain = domains.find((d) => d.domain === selectedDomain)
+  if (domain?.live) {
+    $('qr-domain-note').textContent = 'This QR will use ' + domain.domain + '. Keep that domain connected after printing.'
+    return
+  }
+  const pending = domains.filter((d) => !d.live)
+  $('qr-domain-note').textContent = pending.length
+    ? pending.length + ' custom domain' + (pending.length === 1 ? ' is' : 's are') + ' not ready. Check Settings for DNS and HTTPS status.'
+    : 'Use the Ashrt domain or connect a custom domain in Settings.'
+}
+
+async function fetchDomains() {
+  const select = $('qr-domain')
+  try {
+    const res = await fetch('/api/domains')
+    if (!res.ok) throw new Error()
+    const data = await res.json()
+    domains = data.domains || []
+    const canonical = new URL(data.defaultBaseUrl).host
+    const live = data.available ? domains.filter((d) => d.live) : []
+    select.replaceChildren(option(canonical + ' (Ashrt)', 'canonical'))
+    for (const d of live) select.append(option(d.domain + (d.isDefault ? ' (default)' : ''), d.domain))
+    selectedDomain = (live.find((d) => d.isDefault) || live[0])?.domain || 'canonical'
+    select.value = selectedDomain
+    select.disabled = false
+    updateDomainNote()
+  } catch {
+    select.replaceChildren(option('Ashrt default', 'canonical'))
+    $('qr-domain-note').textContent = 'Could not load custom domains. The Ashrt domain is still available.'
+  }
+}
+
+function updateActions() {
+  for (const id of ['selected-png', 'selected-svg', 'selected-print']) {
+    $(id).disabled = !ready || !canPrint(selected) || exportBusy || logoBusy
+  }
+}
+
+async function makeQrRequest(size, download = false) {
+  const next = entitled && style ? readControls() : null
+  const params = { size: String(size), name: selected.slug }
+  if (download) params.download = '1'
+  if (next) Object.assign(params, {
+    color: next.dark.replace('#', ''),
+    bg: next.light === 'transparent' ? 'transparent' : next.light.replace('#', ''),
+    style: next.style, eyes: next.eyeStyle, caption: next.caption, frame: next.frame ? '1' : '0',
+  })
+  const init = next ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ artwork: next.logo, placement: 'center' }),
+  } : {}
+  const res = await fetch(codeUrl(selected.slug, params), init)
+  if (!res.ok) throw new Error(await QrImage.responseError(res))
+  return { blob: await res.blob(), target: res.headers.get('X-Qr-Target') }
+}
+
+async function updatePreview() {
+  const seq = ++previewSequence
+  ready = false
+  updateActions()
+  $('preview-url').hidden = true
+  $('qr-contact-actions').hidden = !selected?.contactCard
+  if (selected?.contactCard) {
+    $('contact-view').href = selected.url
+    $('contact-view').hidden = selected.status !== 'active'
+  }
+  $('preview').replaceChildren()
+  if (!canPrint(selected)) {
+    $('preview-note').textContent = selected
+      ? 'This link is ' + selected.status + '. Choose an active or scheduled link.'
+      : 'Choose a link to preview its code.'
+    return
+  }
+  $('preview-note').textContent = 'Building preview…'
+  try {
+    const { blob, target } = await makeQrRequest(320)
+    if (seq !== previewSequence) return
+    const url = URL.createObjectURL(blob)
+    const img = new Image()
+    img.alt = 'QR code for /' + selected.slug
+    img.src = url
+    try { await img.decode() } finally { URL.revokeObjectURL(url) }
+    if (seq !== previewSequence) return
+    $('preview').replaceChildren(img)
+    if (target) {
+      $('preview-url').href = target
+      $('preview-url').textContent = target
+      $('preview-url').hidden = false
+    }
+    const scans = Number(selected.scans || 0)
+    $('preview-note').textContent = selected.status === 'scheduled'
+      ? 'Scheduled link. It will not redirect before its start time.'
+      : scans ? scans.toLocaleString() + (scans === 1 ? ' scan recorded' : ' scans recorded') : 'No scans yet.'
+    ready = true
+  } catch (err) {
+    if (seq === previewSequence) $('preview-note').textContent = err.message || 'Could not build the preview.'
+  } finally {
+    if (seq === previewSequence) updateActions()
+  }
+}
+
+async function exportCode(format) {
+  if (!ready || exportBusy) return
+  const name = selected.slug
+  const printWindow = format === 'print' ? window.open('', '_blank', 'width=460,height=620') : null
+  if (format === 'print' && !printWindow) return window.toast('Allow pop-ups to print this QR code.')
+  exportBusy = true
+  updateActions()
+  try {
+    const { blob, target } = await makeQrRequest(1024, format !== 'print')
+    if (printWindow) {
+      const url = URL.createObjectURL(blob)
+      const doc = printWindow.document
+      doc.title = 'QR code'
+      doc.body.style.cssText = 'margin:2rem;text-align:center;font:14px system-ui'
+      const img = new printWindow.Image()
+      img.alt = name
+      img.style.cssText = 'display:block;margin:auto;max-width:100%;width:280px'
+      img.src = url
+      const caption = doc.createElement('p')
+      caption.textContent = target || name
+      doc.body.replaceChildren(img, caption)
+      try { await img.decode(); printWindow.print() } finally { URL.revokeObjectURL(url) }
+    } else {
+      QrImage.download(format === 'png' ? await QrImage.pngFromSvg(blob) : blob, name + '.' + format)
+    }
+  } catch (err) {
+    printWindow?.close()
+    window.toast(err.message || 'Could not export the QR code.')
+  } finally {
+    exportBusy = false
+    updateActions()
+  }
+}
+
+async function createLink(event) {
+  event.preventDefault()
+  const button = $('qr-create')
+  if (button.disabled) return
+  button.disabled = true
+  const status = $('qr-create-status')
+  status.textContent = 'Saving link…'
+  try {
+    const res = await fetch('/api/links', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: $('qr-new-url').value.trim(), title: $('qr-new-title').value.trim(), alias: $('qr-new-alias').value.trim(),
+      }),
+    })
+    const link = await res.json()
+    if (!res.ok) throw new Error(link.error || 'Could not save this link.')
+    $('new-panel').reset()
+    status.textContent = ''
+    initialSelection = false
+    selected = link
+    links = [link, ...links.filter((l) => l.slug !== link.slug)]
+    currentSearch = ''
+    $('qr-search').value = ''
+    setMode('existing')
+    renderLinks()
+    updatePreview()
+    await fetchLinks()
+    window.toast('Link saved')
+  } catch (err) {
+    status.textContent = err.message
+  } finally {
+    button.disabled = false
+  }
+}
 
 function fillControls() {
   $('fg').value = style.dark || '#0A0A0A'
@@ -141,43 +323,17 @@ function readControls() {
   }
 }
 
-/**
- * Preview, drawn by the same renderer that will serve the real thing.
- *
- * The controls are sent as overrides rather than saved first, so the preview is
- * the actual output and not an approximation of it, and nothing is written
- * until Save is pressed.
- */
-let previewTimer = null
+let previewTimer
 function schedulePreview() {
+  ready = false
+  updateActions()
+  previewSequence++
   clearTimeout(previewTimer)
   previewTimer = setTimeout(updatePreview, 120)
 }
 
-async function updatePreview() {
-  const slug = links[0]?.slug
-  if (!slug) {
-    $('preview').innerHTML = '<div class="chart-empty">Create a link to see its code</div>'
-    $('preview-note').textContent = ''
-    return
-  }
-  const next = readControls()
-  const params = new URLSearchParams({
-    slug,
-    size: '320',
-    color: next.dark.replace('#', ''),
-    bg: next.light === 'transparent' ? 'transparent' : next.light.replace('#', ''),
-    style: next.style,
-    eyes: next.eyeStyle,
-    caption: next.caption,
-    frame: next.frame ? '1' : '0',
-  })
-  const res = await fetch('/api/qr?' + params.toString())
-  $('preview').innerHTML = await res.text()
-  $('preview-note').textContent = `Previewing /${slug}`
-}
-
 async function save() {
+  if (logoBusy) return
   const body = readControls()
   $('qr-err').textContent = ''
   $('save').disabled = true
@@ -193,16 +349,13 @@ async function save() {
       return
     }
     style = data.style
-    saved = JSON.stringify(style)
-    version++
     fillControls()
-    render()
     await updatePreview()
     window.toast('Style saved')
   } catch {
     $('qr-err').textContent = 'Network error. Try again.'
   } finally {
-    $('save').disabled = false
+    $('save').disabled = logoBusy
   }
 }
 
@@ -224,41 +377,76 @@ function wireEditor() {
     const file = e.target.files?.[0]
     if (!file) return
     $('qr-err').textContent = ''
-    if (file.size > 48 * 1024) {
-      $('qr-err').textContent = 'That image is over 48KB. A small square mark works best.'
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      style.logo = String(reader.result)
+    logoBusy = true
+    $('logo-pick').disabled = $('logo-clear').disabled = $('save').disabled = true
+    updateActions()
+    try {
+      style.logo = await QrImage.prepare(file)
       $('logo-clear').hidden = false
-      $('qr-err').textContent = 'Press Save style to apply the logo.'
+      schedulePreview()
+    } catch (err) {
+      $('qr-err').textContent = err.message || 'Could not read that image.'
+    } finally {
+      e.target.value = ''
+      logoBusy = false
+      $('logo-pick').disabled = $('logo-clear').disabled = $('save').disabled = false
+      updateActions()
     }
-    reader.readAsDataURL(file)
   })
 }
 
-/* --------------------------------- startup -------------------------------- */
 
 ;(async () => {
   const user = await window.shellReady
   if (!user) return
-
-  const [linkRes, styleRes] = await Promise.all([fetch('/api/links?limit=200'), fetch('/api/qr/style')])
-  if (linkRes.status === 401) return (window.location.href = '/login')
-
-  links = (await linkRes.json()).links || []
-  const styleData = await styleRes.json()
-  style = styleData.style
-  entitled = styleData.entitled
-  saved = JSON.stringify(style)
-
-  $('pro-banner').hidden = entitled
-  $('editor').hidden = !entitled
-  if (entitled) {
-    fillControls()
-    wireEditor()
-    await updatePreview()
+  $('existing-mode').onclick = () => setMode('existing')
+  $('new-mode').onclick = () => { setMode('new'); $('qr-new-url').focus() }
+  $('new-panel').addEventListener('submit', createLink)
+  $('contact-mode').onclick = () => openContactForm()
+  $('contact-edit').onclick = () => openContactForm(selected)
+  $('contact-panel').addEventListener('submit', saveContactCard)
+  $('qr-search-form').addEventListener('submit', (event) => {
+    event.preventDefault()
+    initialSelection = false
+    currentSearch = $('qr-search').value.trim()
+    fetchLinks()
+  })
+  $('qr-more').onclick = () => fetchLinks({ more: true })
+  $('qr-link').onchange = () => {
+    initialSelection = false
+    selected = links.find((link) => link.slug === $('qr-link').value) || null
+    updatePreview()
   }
-  render()
+  $('qr-domain').onchange = () => {
+    selectedDomain = $('qr-domain').value
+    updateDomainNote()
+    updatePreview()
+  }
+  for (const format of ['png', 'svg', 'print']) $('selected-' + format).onclick = () => exportCode(format)
+
+  await Promise.all([fetchDomains(), (async () => {
+    try {
+      const res = await fetch('/api/qr/style')
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      style = data.style
+      entitled = data.entitled
+      $('pro-banner').hidden = entitled
+      $('editor').hidden = !entitled
+      if (entitled) { fillControls(); wireEditor() }
+    } catch {
+      window.toast('Could not load your saved QR style.')
+    }
+  })()])
+  if (initialSlug) {
+    try {
+      const res = await fetch('/api/links?' + new URLSearchParams({ slug: initialSlug, limit: '1' }))
+      if (res.ok) selected = (await res.json()).links[0] || null
+    } catch { /* regular picker can still load */ }
+  }
+  await fetchLinks()
+  if (initialSelection && selected?.slug === initialSlug) {
+    updatePreview()
+    if (new URLSearchParams(window.location.search).get('edit') === 'contact' && selected.contactCard) openContactForm(selected)
+  }
 })()

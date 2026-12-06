@@ -40,8 +40,8 @@
       <main id="panel" hidden>
         <section class="track-head">
           <div>
-            <h1 id="short" class="mono">—</h1>
-            <p class="track-dest">goes to <a id="dest" href="#" rel="noreferrer nofollow">—</a></p>
+            <h1 id="short" class="mono">Not available</h1>
+            <p class="track-dest">goes to <a id="dest" href="#" rel="noreferrer nofollow">Not available</a></p>
           </div>
           <div class="track-actions">
             <button id="copy" class="btn">Copy link</button>
@@ -68,7 +68,7 @@
           </div>
           <div class="card metric">
             <div class="label">Top country</div>
-            <div id="m-country" class="value">—</div>
+            <div id="m-country" class="value">Not available</div>
           </div>
           <div class="card metric">
             <div class="label">Bot hits <span class="label-hint">not counted as clicks</span></div>
@@ -111,11 +111,14 @@
       </main>
 
       <div id="qr-modal" class="modal-backdrop">
-        <div class="modal">
-          <h3>QR code</h3>
+        <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+        <h3 id="qr-dialog-title">QR code</h3>
           <div id="qr-preview" class="qr-preview"></div>
           <div id="qr-target" class="qr-target mono"></div>
-          <div class="modal-actions">
+          <p id="qr-dialog-status" class="qr-upload-status" role="status"></p>
+        <div class="modal-actions">
+            <button id="qr-png" class="btn btn-ghost" type="button">PNG</button>
+            <button id="qr-svg" class="btn btn-ghost" type="button">SVG</button>
             <button id="qr-close" class="btn btn-ghost">Close</button>
           </div>
         </div>
@@ -127,6 +130,8 @@
       </footer>
     </div>
     <script src="/charts.js"></script>
+    <script src="/qr-image.js"></script>
+    <script src="/qr-dialog.js"></script>
     <script src="/track.js"></script>
   </body>
 </html>

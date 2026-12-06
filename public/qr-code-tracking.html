@@ -20,7 +20,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body class="tool-page">
     <div class="wrap">
       <header>
         <a class="logo" href="/">
@@ -46,11 +46,12 @@
         <h2>Printing them so they actually scan</h2><ul class="tips"><li><b>Size to distance.</b> Rough rule: the code should be about a tenth of the scanning distance. A poster read from 3m wants a code around 30cm.</li><li><b>Keep the quiet zone.</b> The blank margin around the pattern is part of the code. Crowding it with a border is the most common reason a code fails to scan.</li><li><b>Contrast, and the right way round.</b> Dark pattern on a light background. Inverted codes fail on many scanners.</li><li><b>Download the SVG for print.</b> It stays sharp at any size; a small PNG blown up to poster scale will not scan reliably.</li><li><b>Test the actual print.</b> Scan the proof, not the file on screen, with more than one phone.</li></ul>
       </section>
       <section class="related"><h2>Related</h2><div class="related-links"><a href="/">Free link tracker</a><a href="/utm-link-tracker">UTM link tracker</a><a href="/qr-code-tracking">QR code tracking</a></div></section>
-      <div id="qr-modal" class="modal-backdrop"><div class="modal"><h3>QR code</h3><div id="qr-preview" class="qr-preview"></div><div id="qr-target" class="qr-target mono"></div><div class="modal-actions"><a id="qr-png" class="btn btn-ghost" href="#" download>PNG</a><a id="qr-svg" class="btn btn-ghost" href="#" download>SVG</a><button id="qr-close" class="btn">Close</button></div></div></div>
+      <div id="qr-modal" class="modal-backdrop"><div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title"><h3 id="qr-dialog-title">Your QR code</h3><div id="qr-preview" class="qr-preview"></div><div id="qr-target" class="qr-target mono"></div><p class="qr-upload-status" id="qr-image-status" role="status"></p><div class="modal-actions"><button id="qr-png" type="button" class="btn btn-ghost">PNG</button><button id="qr-svg" type="button" class="btn btn-ghost">SVG</button><button id="qr-close" class="btn">Close</button></div></div></div>
       <footer><span>© 2026 ashrt.link</span><span class="foot-links"><a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/report">Report a link</a></span></footer>
     </div>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Free link tracker","item":"https://www.ashrt.link/"},{"@type":"ListItem","position":2,"name":"QR code tracking","item":"https://www.ashrt.link/qr-code-tracking"}]}</script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can I track scans of a QR code I already printed?","acceptedAnswer":{"@type":"Answer","text":"Only if it already encodes a tracking link. A QR code that encodes your destination directly cannot be tracked after printing, because the scan never passes through anything that could count it."}},{"@type":"Question","name":"Can I change where a QR code points after printing it?","acceptedAnswer":{"@type":"Answer","text":"Yes, if the code encodes a tracking link. The printed pattern stays the same and you edit the destination the link forwards to."}},{"@type":"Question","name":"Does the Free plan require an account?","acceptedAnswer":{"@type":"Answer","text":"Yes. The Free plan requires a verified account before permanent tracked QR links and account features are enabled."}},{"@type":"Question","name":"Do QR scans show up separately from clicks?","acceptedAnswer":{"@type":"Answer","text":"A scan is recorded the same way a click is, since both are a visit to the tracking link. To separate them, use a dedicated link for the QR code so its scans are counted on their own."}},{"@type":"Question","name":"What file format should I use for print?","acceptedAnswer":{"@type":"Answer","text":"SVG. It is a vector, so it stays sharp at any size. PNG is fine for screens and small digital placements."}}]}</script>
-    <script src="/guest-store.js"></script><script src="/landing.js"></script><script src="/events.js"></script>
+    <script src="/guest-store.js"></script><script src="/qr-image.js"></script>
+    <script src="/landing.js"></script><script src="/events.js"></script>
   </body>
 </html>

@@ -12,7 +12,8 @@
     <meta property="og:site_name" content="ashrt.link" />
     <meta property="og:url" content="https://www.ashrt.link/" />
     <meta property="og:title" content="Free Link Tracker - Track Clicks on Any URL" />
-    <meta property="og:description" content="Create trackable links and see who clicks, where traffic comes from, and what devices visitors use. Free accounts require email verification." />
+    <meta property="og:description" content="Create trackable links and see how many visits you get, where traffic comes from, and what devices visitors use. Free accounts require email verification." />
+    <meta property="og:image" content="https://www.ashrt.link/images/business-card.webp" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Free Link Tracker - Track Clicks on Any URL" />
     <meta name="twitter:description" content="Create trackable links with a verified free account and see detailed click analytics." />
@@ -22,7 +23,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body class="tool-page home-page">
     <div class="wrap">
       <header>
         <a class="logo" href="/">
@@ -33,28 +34,34 @@
           </svg>
           ashrt<span class="dot">.link</span>
         </a>
-        <nav id="nav" class="nav"></nav>
+        <nav id="nav" class="nav" aria-label="Main navigation">
+          <a href="/qr-code-generator">QR codes</a>
+          <a href="/pricing">Pricing</a>
+          <a class="nav-action" href="/login">Log in</a>
+        </nav>
       </header>
 
-      <!-- The tool is the hero. Nothing sits between the headline and the input. -->
-      <section class="hero hero-tool">
-        <h1>Free Link Tracker</h1>
+      <main>
+      <section class="home-stage" aria-label="Ashrt link tools">
+        <div class="home-stage-main">
+      <div class="hero hero-tool">
+        <p class="site-overline">LINKS &amp; QR CODES</p>
+        <h1>Short links that count.</h1>
         <p class="hero-sub">
-          Create a trackable short link and see who clicks it, where your traffic
-          comes from, what devices visitors use, and how your links perform.
+          Get a short link for anything you share. Put it on a card, in an email, or in your bio, then see what gets clicked or scanned.
         </p>
-      </section>
+      </div>
 
-      <section class="create" id="tool">
+      <div class="create" id="tool">
         <form class="create-row" id="create-form">
           <input id="url" type="text" inputmode="url" autocomplete="off"
             placeholder="Paste your URL here" aria-label="URL to track" />
-          <button id="go" class="btn" type="submit">Create trackable link</button>
+          <button id="go" class="btn" type="submit">Shorten link</button>
         </form>
 
         <div class="create-meta">
           <button type="button" class="link-btn" id="more-toggle">Add a campaign or UTM tags</button>
-          <span class="hint-inline">Verify a free account to keep permanent links and manage them.</span>
+          <a class="hint-inline" href="/signup">Free with a verified account.</a>
         </div>
 
         <div id="advanced" class="quick-advanced" hidden>
@@ -69,7 +76,7 @@
           </div>
         </div>
 
-        <div id="err" class="quick-err"></div>
+        <div id="err" class="quick-err" role="alert" hidden></div>
 
         <div id="result" class="tool-result" hidden>
           <div class="tool-result-head">
@@ -89,56 +96,60 @@
             <a class="tool-result-cta" href="/signup" id="result-save">Save this link to a verified free account</a>
           </div>
         </div>
+      </div>
+      <div class="home-tool-links"><a href="/qr-code-generator">Make a QR code</a><a href="/utm-link-tracker">Build a campaign link</a></div>
+        </div>
+        <figure class="home-cover">
+          <img src="/images/business-card.webp" width="1400" height="933" fetchpriority="high"
+            alt="Cream Desert Detail business cards on a forest green desk, showing the same lightning bolt on the front card and inside the quote QR code" />
+          <figcaption><span>DESERT DETAIL MOCKUP</span><span>Lightning bolt inside the QR</span></figcaption>
+        </figure>
       </section>
 
-      <section class="how">
-        <h2>How link tracking works</h2>
-        <ol class="how-steps">
-          <li>
-            <span class="how-num">1</span>
-            <h3>Paste your destination</h3>
-            <p>Any http or https URL: a product page, a form, a video, a booking page.</p>
-          </li>
-          <li>
-            <span class="how-num">2</span>
-            <h3>Share the tracking link</h3>
-            <p>
-              You get something like <code class="sample" data-sample-link>ashrt.link/a1b2c3</code>.
-              Use it anywhere you would use the original: email, social, ads, a QR code on print.
-            </p>
-          </li>
-          <li>
-            <span class="how-num">3</span>
-            <h3>Read the clicks</h3>
-            <p>Every visit records the country, device, browser and referring site, then forwards instantly.</p>
-          </li>
-        </ol>
-      </section>
-
-      <section class="features features-4">
-        <div class="feature">
-          <div class="feat-icon">📊</div>
-          <h3>Real click analytics</h3>
-          <p>Clicks, unique visitors, countries, devices, browsers and referrers for every link.</p>
-        </div>
-        <div class="feature">
-          <div class="feat-icon">🤖</div>
-          <h3>Bots filtered out</h3>
-          <p>Slack, X and Facebook fetch every link you post. Those previews are counted separately, not as visitors.</p>
-        </div>
-        <div class="feature">
-          <div class="feat-icon">🏷️</div>
-          <h3>UTM and campaigns</h3>
-          <p>Add UTM tags without hand-editing URLs, and group links into campaigns to compare them.</p>
-        </div>
-        <div class="feature">
-          <div class="feat-icon">▣</div>
-          <h3>Trackable QR codes</h3>
-          <p>Every link has a QR code, and scans land in the same analytics as clicks.</p>
+      <section class="home-showcase" aria-labelledby="print-heading">
+        <figure class="home-field-photo">
+          <img src="/images/cafe-menu.webp" width="1050" height="789" loading="lazy"
+            alt="A café menu QR mockup with a green cup logo centered inside the code"
+          />
+          <figcaption>Menu card mockup <span>Coffee cup inside the QR</span></figcaption>
+        </figure>
+        <div class="home-showcase-copy">
+          <p class="site-overline">MADE FOR PRINT</p>
+          <h2 id="print-heading">Print it once.<br />Change the link later.</h2>
+          <p>Use a code on a menu, a business card, or a sign. If the menu or booking page moves, update the destination without ordering another print run.</p>
+          <div class="home-qr-example">
+            <img src="/brand-qr-sample.svg" width="80" height="80" loading="lazy" alt="Scannable demo QR code that opens the QR generator" />
+            <div>
+              <strong>Add your logo or photo</strong>
+              <p>Preview your design and export it as PNG or SVG.</p>
+              <a href="/qr-code-generator">Open the QR generator <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="faq">
+      <section class="home-measure" aria-labelledby="measure-heading">
+        <div>
+          <p class="site-overline">AFTER YOU SHARE</p>
+          <h2 id="measure-heading">See what gets a response.</h2>
+          <p>Give each placement its own link, even when they all point to the same page. Then you can compare a business card, a counter sign, and a newsletter without guessing.</p>
+          <a href="/qr-code-tracking">How scan tracking works <span aria-hidden="true">→</span></a>
+        </div>
+        <figure class="home-report" aria-label="Illustrative report showing scans and link clicks for three placements">
+          <figcaption>Traffic by placement <span>Example data</span></figcaption>
+          <table>
+            <thead><tr><th scope="col">Placement</th><th scope="col">Scans</th><th scope="col">Clicks</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Business card</th><td>38</td><td>4</td></tr>
+              <tr><th scope="row">Counter sign</th><td>64</td><td>1</td></tr>
+              <tr><th scope="row">Newsletter</th><td>0</td><td>26</td></tr>
+            </tbody>
+          </table>
+          <p>Known bots and link previews are counted separately.</p>
+        </figure>
+      </section>
+
+      <section class="faq home-faq">
         <h2>Common questions</h2>
         <details>
           <summary>Do I need an account for the free plan?</summary>
@@ -183,11 +194,10 @@
         </details>
       </section>
 
-      <section class="pricing" id="pricing">
+      <section class="pricing home-pricing" id="pricing">
         <h2>Pricing</h2>
         <p class="pricing-sub">
-          The allowance is on links you create. Anything you have already published keeps working
-          and stops counting once its month passes — on every plan, including after a downgrade.
+          Only new links count toward your monthly allowance. Published links keep working after a downgrade.
         </p>
         <div id="home-plans" class="plans plans-3"></div>
         <p class="price-error" data-plan-error></p>
@@ -197,14 +207,17 @@
         </p>
       </section>
 
+      </main>
+
       <div id="qr-modal" class="modal-backdrop">
-        <div class="modal">
-          <h3>QR code</h3>
+        <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+          <h3 id="qr-dialog-title">Your QR code</h3>
           <div id="qr-preview" class="qr-preview"></div>
           <div id="qr-target" class="qr-target mono"></div>
+          <p class="qr-upload-status" id="qr-image-status" role="status"></p>
           <div class="modal-actions">
-            <a id="qr-png" class="btn btn-ghost" href="#" download>PNG</a>
-            <a id="qr-svg" class="btn btn-ghost" href="#" download>SVG</a>
+            <button id="qr-png" type="button" class="btn btn-ghost">PNG</button>
+            <button id="qr-svg" type="button" class="btn btn-ghost">SVG</button>
             <button id="qr-close" class="btn">Close</button>
           </div>
         </div>
@@ -232,7 +245,7 @@
       "url": "https://www.ashrt.link/",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Any",
-      "description": "Free link tracker. Create a trackable short link and see who clicks it, where traffic comes from, and what devices visitors use.",
+      "description": "Free link tracker. Create a trackable short link and see how many visits you get, where traffic comes from, and what devices visitors use.",
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -243,6 +256,7 @@
 
     <script src="/guest-store.js"></script>
     <script src="/plans-ui.js"></script>
+    <script src="/qr-image.js"></script>
     <script src="/landing.js"></script>
     <script src="/events.js"></script>
   </body>

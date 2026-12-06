@@ -36,7 +36,7 @@ const num = (n) => Number(n || 0).toLocaleString()
 const bare = (url) => String(url || '').replace(/^https?:\/\//, '')
 
 function fmtDate(ts) {
-  if (!ts) return '—'
+  if (!ts) return 'Not available'
   return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
@@ -232,6 +232,10 @@ function openCreate() {
 function openEdit(slug) {
   const l = links.find((x) => x.slug === slug)
   if (!l) return
+  if (l.contactCard) {
+    window.location.href = '/qr?' + new URLSearchParams({ slug, edit: 'contact' })
+    return
+  }
   editingSlug = slug
   resetModal()
   $('modal-title').textContent = `Edit /${slug}`
@@ -464,14 +468,7 @@ function copy(text, btn) {
 }
 
 function openQr(slug) {
-  const l = links.find((x) => x.slug === slug)
-  if (!l) return
-  const d = encodeURIComponent(l.shortUrl)
-  $('qr-preview').innerHTML = `<img src="/api/qr?data=${d}&format=svg" alt="QR code for ${escapeHtml(slug)}" />`
-  $('qr-target').textContent = l.shortUrl
-  $('qr-png').href = `/api/qr?data=${d}&format=png&download=1&name=${encodeURIComponent(slug)}`
-  $('qr-svg').href = `/api/qr?data=${d}&format=svg&download=1&name=${encodeURIComponent(slug)}`
-  $('qr-modal').classList.add('show')
+  QrDialog.open(links.find((link) => link.slug === slug))
 }
 
 /* --------------------------------- wire up -------------------------------- */
@@ -494,13 +491,10 @@ $('search').addEventListener('input', () => {
 for (const id of ['status', 'campaign', 'sort']) $(id).addEventListener('change', () => load())
 $('more').addEventListener('click', () => load({ append: true }))
 
-$('qr-close').addEventListener('click', () => $('qr-modal').classList.remove('show'))
-$('qr-modal').addEventListener('click', (e) => e.target === $('qr-modal') && $('qr-modal').classList.remove('show'))
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeModal()
-    $('qr-modal').classList.remove('show')
   }
 })
 
@@ -523,7 +517,7 @@ document.addEventListener('keydown', (e) => {
  * Two shapes, because both turn up: a plain list of URLs, and a CSV with a
  * header row. Anything with a header containing "url" is treated as CSV; a bare
  * list is read positionally as url, alias, title, tags. Nothing is guessed
- * beyond that — a row that cannot be read is reported by the server rather than
+ * beyond that, a row that cannot be read is reported by the server rather than
  * silently dropped here.
  */
 function parseImport(text) {

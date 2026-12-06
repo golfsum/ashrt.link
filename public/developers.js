@@ -102,7 +102,7 @@ async function loadKeys() {
   if (legacy) {
     $('legacy-note').innerHTML =
       `<b>Your original key predates hashed storage.</b> It still works. ` +
-      `<a href="#" id="show-legacy">Show it one last time</a>, then replace it with a named key — ` +
+      `<a href="#" id="show-legacy">Show it one last time</a>, then replace it with a named key. ` +
       `after that it will not be displayed again.`
     $('show-legacy').onclick = async (e) => {
       e.preventDefault()

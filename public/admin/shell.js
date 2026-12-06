@@ -30,7 +30,7 @@
           ${NAV.map((n) => `<a href="${n.href}" class="${n.id === page ? 'active' : ''}">${n.label}</a>`).join('')}
         </nav>
         <div class="admin-who">
-          <span id="admin-email">—</span>
+          <span id="admin-email">Not available</span>
           <a href="/dashboard" title="Back to your own dashboard">Exit</a>
         </div>
       </div>`
@@ -49,7 +49,7 @@
   const num = (n) => Number(n || 0).toLocaleString()
 
   function timeAgo(ts) {
-    if (!ts) return '—'
+    if (!ts) return 'Not available'
     const s = Math.floor((Date.now() - ts) / 1000)
     if (s < 60) return 'just now'
     const m = Math.floor(s / 60)
@@ -62,7 +62,7 @@
   }
 
   const fmtDate = (ts) =>
-    ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'
+    ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Not available'
 
   const statusPill = (status) =>
     `<span class="pill pill-${escapeHtml(status)}">${escapeHtml(status)}</span>`

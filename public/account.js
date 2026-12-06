@@ -2,7 +2,7 @@
  * Billing.
  *
  * Two questions this page has to answer honestly: what am I paying for, and
- * how much of it have I used. Both come from the server — the usage numbers are
+ * how much of it have I used. Both come from the server, the usage numbers are
  * read from the same counters that enforce the limits, so the bar on this page
  * and the refusal you get at the limit can never disagree.
  */
@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id)
 const cap = (s) => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1)
 const num = (n) => Number(n).toLocaleString()
 
-/** "in 12 days", "tomorrow", "in 4 hours" — whichever is true. */
+/** "in 12 days", "tomorrow", "in 4 hours", whichever is true. */
 function until(ts) {
   if (!ts) return ''
   const ms = ts - Date.now()
@@ -35,7 +35,7 @@ function meter({ label, used, limit, resetAt, note }) {
   // "0 / 0" bar reads like a bug rather than an answer.
   if (limit === 0) {
     return `<div class="usage-item">
-      <div class="usage-top"><span class="usage-label">${label}</span><span class="usage-count">—</span></div>
+      <div class="usage-top"><span class="usage-label">${label}</span><span class="usage-count">Not available</span></div>
       <div class="usage-note">Not included on this plan</div>
     </div>`
   }
@@ -99,7 +99,7 @@ function banner(u) {
   const status = u.subscriptionStatus
 
   if (upgraded) {
-    el.textContent = `You are on ${cap(upgraded)}. It may take a few seconds for everything to switch over — reload if something still looks like the old plan.`
+    el.textContent = `You are on ${cap(upgraded)}. It may take a few seconds for everything to switch over. Reload if something still looks like the old plan.`
   } else if (cancelled) {
     el.textContent = 'Checkout was cancelled, so nothing was charged. Your plan has not changed.'
   } else if (status && STATUS_NOTE[status]) {

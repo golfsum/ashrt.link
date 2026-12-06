@@ -27,9 +27,13 @@
  */
 
 import crypto from 'node:crypto'
+import { join } from 'node:path'
 import { hashApiKey, keysOf } from './lib/apikeys.js'
 import {
   useKV,
+  ROOT,
+  fileRead,
+  fileWrite,
   driver,
   redis,
   pipeline,
@@ -41,6 +45,76 @@ import {
 const linkBackend = collection('ashrt:links', '.links.json', 'slug')
 const userBackend = collection('ashrt:users', '.users.json', 'id')
 const campBackend = collection('ashrt:campaigns', '.campaigns.json', 'id')
+
+const localLinks = join(ROOT, '.links.json')
+
+const COMMIT_CLICK = `
+-- ashrt:commit-click
+local current = redis.call('HGET', KEYS[1], ARGV[1])
+if not current then return {0} end
+if current ~= ARGV[2] then return {0, current} end
+redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
+if ARGV[6] ~= '1' then
+  redis.call('HINCRBY', KEYS[2], ARGV[4], 1)
+  if ARGV[5] ~= '' then redis.call('HINCRBY', KEYS[3], ARGV[5], 1) end
+  if ARGV[7] ~= '' then
+    redis.call('PFADD', KEYS[4], ARGV[7])
+    if ARGV[5] ~= '' then redis.call('PFADD', KEYS[5], ARGV[7]) end
+  end
+end
+return {1}
+`
+
+function applyClick(raw, ctx) {
+  const link = hydrate(raw)
+  if (!['active', 'flagged'].includes(effectiveStatus(link))) return null
+  const day = ctx.day || today()
+  const prev = link.clicks || 0
+
+  if (ctx.isBot) {
+    link.botClicks = (link.botClicks || 0) + 1
+    link.botDaily = link.botDaily || {}
+    link.botDaily[day] = (link.botDaily[day] || 0) + 1
+    if (ctx.botName) {
+      link.bots = link.bots || {}
+      link.bots[ctx.botName] = (link.bots[ctx.botName] || 0) + 1
+    }
+    link.botDaily = trimDaily(link.botDaily)
+    return { link, day, prev }
+  }
+
+  link.clicks = prev + 1
+  link.lastClickAt = Date.now()
+  link.daily[day] = (link.daily[day] || 0) + 1
+  link.daily = trimDaily(link.daily)
+
+  const bump = (map, key) => {
+    if (!key) return
+    link[map] = link[map] || {}
+    link[map][key] = (link[map][key] || 0) + 1
+  }
+  bump('devices', ctx.device)
+  bump('countries', ctx.country)
+  bump('referrers', ctx.refHost)
+  bump('browsers', ctx.browser)
+  bump('os', ctx.os)
+
+  // When people click, in UTC. Two small fixed-size maps (24 and 7 keys), so
+  // they cost nothing to keep and answer "when should I post" without
+  // storing a row per click.
+  const at = new Date()
+  bump('hours', String(ctx.hour ?? at.getUTCHours()))
+  bump('weekdays', String(ctx.weekday ?? at.getUTCDay()))
+
+  // How the person arrived: a scanned QR code, or the link itself. Our own
+  // codes carry a marker, so this is measured rather than guessed.
+  bump('channels', ctx.channel === 'qr' ? 'qr' : 'link')
+
+  // Which routing rule served this click, so a rule can be judged on its own
+  // traffic rather than on a guess. "default" is the link's own destination.
+  if (link.rules?.length) bump('routed', ctx.ruleId || 'default')
+  return { link, day, prev }
+}
 
 const emailIdx = useKV ? collection('ashrt:email') : null
 const apiKeyIdx = useKV ? collection('ashrt:apikey') : null
@@ -420,81 +494,49 @@ export const store = {
    * dimensions, so a Slack preview cannot masquerade as a visitor.
    */
   async recordClick(slug, ctx = {}, known = null) {
-    // The redirect route has already read the link to check its status. Reuse
-    // that instead of paying for a second HGET on the hottest path in the app.
-    const raw = known || (await linkBackend.get(slug))
-    if (!raw) return null
-    const link = hydrate(raw)
-
-    const day = ctx.day || today()
-
-    if (ctx.isBot) {
-      link.botClicks = (link.botClicks || 0) + 1
-      link.botDaily = link.botDaily || {}
-      link.botDaily[day] = (link.botDaily[day] || 0) + 1
-      if (ctx.botName) {
-        link.bots = link.bots || {}
-        link.bots[ctx.botName] = (link.bots[ctx.botName] || 0) + 1
-      }
-      link.botDaily = trimDaily(link.botDaily)
-      await linkBackend.put(slug, link)
-      return link
-    }
-
-    const prev = link.clicks || 0
-    link.clicks = prev + 1
-    link.lastClickAt = Date.now()
-    link.daily[day] = (link.daily[day] || 0) + 1
-    link.daily = trimDaily(link.daily)
-
-    const bump = (map, key) => {
-      if (!key) return
-      link[map] = link[map] || {}
-      link[map][key] = (link[map][key] || 0) + 1
-    }
-    bump('devices', ctx.device)
-    bump('countries', ctx.country)
-    bump('referrers', ctx.refHost)
-    bump('browsers', ctx.browser)
-    bump('os', ctx.os)
-
-    // When people click, in UTC. Two small fixed-size maps (24 and 7 keys), so
-    // they cost nothing to keep and answer "when should I post" without
-    // storing a row per click.
-    const at = new Date()
-    bump('hours', String(ctx.hour ?? at.getUTCHours()))
-    bump('weekdays', String(ctx.weekday ?? at.getUTCDay()))
-
-    // How the person arrived: a scanned QR code, or the link itself. Our own
-    // codes carry a marker, so this is measured rather than guessed.
-    bump('channels', ctx.channel === 'qr' ? 'qr' : 'link')
-
-    // Which routing rule served this click, so a rule can be judged on its own
-    // traffic rather than on a guess. "default" is the link's own destination.
-    if (link.rules?.length) bump('routed', ctx.ruleId || 'default')
-
+    let update
     if (useKV) {
-      const cmds = [['HSET', 'ashrt:links', slug, JSON.stringify(link)]]
-      if (ctx.visitorId) {
-        cmds.push(['PFADD', `ashrt:uv:${slug}`, ctx.visitorId])
-        if (link.owner) cmds.push(['PFADD', `ashrt:uvo:${link.owner}`, ctx.visitorId])
+      // A comparison in Redis makes the whole read/modify/write safe across
+      // concurrent server instances without changing the analytics schema.
+      let expected = known ? JSON.stringify(known) : await linkBackend.getRaw(slug)
+      for (let attempt = 0; expected && attempt < 32; attempt++) {
+        const next = applyClick(JSON.parse(expected), ctx)
+        if (!next) return null
+        const [committed, current] = await redis([
+          'EVAL', COMMIT_CLICK, 5, 'ashrt:links', 'ashrt:clicks:day', 'ashrt:clicks:owner',
+          `ashrt:uv:${slug}`, `ashrt:uvo:${next.link.owner || ''}`,
+          slug, expected, JSON.stringify(next.link), next.day, next.link.owner || '',
+          ctx.isBot ? '1' : '0', ctx.visitorId || '',
+        ])
+        if (committed === 1) {
+          update = next
+          break
+        }
+        expected = current || null
       }
-      cmds.push(['HINCRBY', 'ashrt:clicks:day', day, 1])
-      // Per-owner running total. Free to maintain here (the pipeline is going
-      // out anyway) and it is what lets the admin user list show click volume
-      // without reading every user's links.
-      if (link.owner) cmds.push(['HINCRBY', 'ashrt:clicks:owner', link.owner, 1])
-      await pipeline(cmds)
+      if (!update) {
+        if (!expected) return null
+        throw new Error('Click could not be recorded after repeated concurrent writes')
+      }
     } else {
-      if (ctx.visitorId) {
+      // The file driver is local and single-process. Re-read and update the
+      // file synchronously so queued requests never use a stale snapshot.
+      const rows = fileRead(localLinks)
+      const idx = rows.findIndex((link) => link.slug === slug)
+      if (idx === -1) return null
+      update = applyClick(rows[idx], ctx)
+      if (!update) return null
+      const { link } = update
+      if (!ctx.isBot && ctx.visitorId) {
         link.uv = link.uv || []
         if (!link.uv.includes(ctx.visitorId)) link.uv.push(ctx.visitorId)
         if (link.uv.length > 10000) link.uv = link.uv.slice(-10000)
       }
-      await linkBackend.put(slug, link)
+      rows[idx] = link
+      fileWrite(localLinks, rows)
     }
-
-    if (link.owner) {
+    const { link, prev } = update
+    if (!ctx.isBot && link.owner) {
       for (const m of [100, 1000, 10000, 100000]) {
         if (prev < m && link.clicks >= m) {
           await this.logActivity(link.owner, { type: 'milestone', slug, value: m, at: Date.now() })

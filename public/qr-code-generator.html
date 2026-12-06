@@ -12,6 +12,7 @@
     <meta property="og:url" content="https://www.ashrt.link/qr-code-generator" />
     <meta property="og:title" content="Free QR Code Generator - Editable After You Print | ashrt.link" />
     <meta property="og:description" content="Make a trackable QR code and keep it permanently with a verified free account. Re-target it later without reprinting." />
+    <meta property="og:image" content="https://www.ashrt.link/images/cafe-menu.webp" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Free QR Code Generator - Editable After You Print | ashrt.link" />
     <meta name="twitter:description" content="Make a trackable QR code and keep it permanently with a verified free account." />
@@ -20,7 +21,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body data-auto-qr="1">
+  <body class="tool-page qr-market-page" data-auto-qr="1">
     <div class="wrap">
       <header>
         <a class="logo" href="/">
@@ -31,19 +32,24 @@
           </svg>
           ashrt<span class="dot">.link</span>
         </a>
-        <nav id="nav" class="nav"></nav>
+        <nav id="nav" class="nav" aria-label="Main navigation">
+          <a href="/qr-code-generator">QR codes</a><a href="/pricing">Pricing</a><a class="nav-action" href="/login">Log in</a>
+        </nav>
       </header>
 
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="/">Free link tracker</a> <span>/</span> <span>QR code generator</span>
       </nav>
 
+      <main>
+      <div class="qr-market-stage">
+      <div class="qr-market-main">
       <section class="hero hero-tool">
+        <p class="site-overline">ASHRT PRINT TOOLS</p>
         <h1>Free QR code generator</h1>
         <p class="hero-sub">
-          Paste a link, get a QR code. It encodes a short link rather than your URL, so you can
-          change where it goes after the poster is printed, and you can see how many people scanned
-          it.
+          Make a trackable QR code for any link. Add your logo or photo, download it for print,
+          and change where it goes later without reprinting.
         </p>
       </section>
 
@@ -54,7 +60,7 @@
           <button id="go" class="btn" type="submit">Make the QR code</button>
         </form>
         <div class="create-meta">
-          <span class="hint-inline">Verify a free account to keep the code and scan history permanently.</span>
+          <span class="hint-inline">No design software needed. Add an image after you create the code.</span>
         </div>
         <div id="result" class="tool-result" hidden>
           <div class="tool-result-head">
@@ -74,8 +80,16 @@
             <a class="tool-result-cta" href="/signup" id="result-save">Save this link to a verified free account</a>
           </div>
         </div>
-        <div id="err" class="err" hidden></div>
+        <div id="err" class="quick-err" role="alert" hidden></div>
       </section>
+
+      </div>
+      <figure class="qr-market-photo">
+        <img src="/images/cafe-menu.webp" width="1050" height="789" fetchpriority="high"
+          alt="A menu QR mockup with a coffee cup logo inside, next to a green mug" />
+        <figcaption>One printed code. A destination you can update.</figcaption>
+      </figure>
+      </div>
 
       <section class="article">
         <h2>Static and dynamic codes, and why it matters</h2>
@@ -108,11 +122,9 @@
           <li><b>Contrast was lost.</b> A light pattern on a dark background, or two colours of similar brightness, reads badly under shop lighting. Dark pattern, light background, high contrast.</li>
         </ul>
         <p>
-          A logo in the middle is fine if the code is generated at the highest error-correction
-          level, which can lose about 30% of the pattern and still read. Our paid plans set that
-          automatically when you add a logo, along with colours, dot and corner styles, a frame and
-          a caption. Every combination is verified by rendering it and decoding it again, not by
-          looking at it.
+          Use a simple logo in the center. For a detailed photo or wordmark, place the full
+          image above the code so it stays large and leaves the QR pattern untouched.
+          Scan a printed proof with more than one phone before ordering.
         </p>
 
         <h2>Print sizes that work</h2>
@@ -122,6 +134,13 @@
           10cm for a poster read from a metre away, and considerably larger for a window or a
           banner. Download the SVG for anything that goes to print, since it stays sharp at any
           size.
+        </p>
+
+        <h2>Put a contact card behind your QR</h2>
+        <p>
+          Give people a way to save your contact details or reach you directly. In the
+          <a href="/qr">QR dashboard</a>, choose <b>Digital business card</b> and enter only the
+          information you want to share. You can update it later without reprinting.
         </p>
 
         <h2>Free QR codes and account verification</h2>
@@ -142,14 +161,30 @@
         </div>
       </section>
 
+      </main>
+
       <div id="qr-modal" class="modal-backdrop">
-        <div class="modal">
-          <h3>QR code</h3>
+        <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+          <h3 id="qr-dialog-title">Your QR code</h3>
           <div id="qr-preview" class="qr-preview"></div>
           <div id="qr-target" class="qr-target mono"></div>
+          <div class="qr-upload">
+            <label for="qr-image-file">Add a logo or photo</label>
+            <input id="qr-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="qr-image-help" />
+            <p id="qr-image-help">PNG, JPEG or WebP, up to 12 MB. Images are resized and used for this export only.</p>
+            <div class="qr-upload-options">
+              <label for="qr-placement">Placement</label>
+              <select id="qr-placement" disabled>
+                <option value="center">Small logo inside the code</option>
+                <option value="above">Show the full image above the code</option>
+              </select>
+              <button type="button" id="qr-image-clear" class="link-btn" hidden>Remove image</button>
+            </div>
+          </div>
+          <p class="qr-upload-status" id="qr-image-status" role="status"></p>
           <div class="modal-actions">
-            <a id="qr-png" class="btn btn-ghost" href="#" download>PNG</a>
-            <a id="qr-svg" class="btn btn-ghost" href="#" download>SVG</a>
+            <button id="qr-png" type="button" class="btn btn-ghost">PNG</button>
+            <button id="qr-svg" type="button" class="btn btn-ghost">SVG</button>
             <button id="qr-close" class="btn">Close</button>
           </div>
         </div>
@@ -209,6 +244,7 @@
     }
     </script>
     <script src="/guest-store.js"></script>
+    <script src="/qr-image.js"></script>
     <script src="/landing.js"></script>
     <script src="/events.js"></script>
   </body>

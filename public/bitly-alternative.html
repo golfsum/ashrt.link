@@ -20,7 +20,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body class="tool-page">
     <div class="wrap">
       <header>
         <a class="logo" href="/">
@@ -194,13 +194,14 @@
       </section>
 
       <div id="qr-modal" class="modal-backdrop">
-        <div class="modal">
-          <h3>QR code</h3>
+        <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+          <h3 id="qr-dialog-title">Your QR code</h3>
           <div id="qr-preview" class="qr-preview"></div>
           <div id="qr-target" class="qr-target mono"></div>
+          <p class="qr-upload-status" id="qr-image-status" role="status"></p>
           <div class="modal-actions">
-            <a id="qr-png" class="btn btn-ghost" href="#" download>PNG</a>
-            <a id="qr-svg" class="btn btn-ghost" href="#" download>SVG</a>
+            <button id="qr-png" type="button" class="btn btn-ghost">PNG</button>
+            <button id="qr-svg" type="button" class="btn btn-ghost">SVG</button>
             <button id="qr-close" class="btn">Close</button>
           </div>
         </div>
@@ -260,6 +261,7 @@
     }
     </script>
     <script src="/guest-store.js"></script>
+    <script src="/qr-image.js"></script>
     <script src="/landing.js"></script>
     <script src="/events.js"></script>
   </body>

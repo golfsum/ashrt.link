@@ -5,6 +5,12 @@ const $ = (id) => document.getElementById(id)
 const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn)
 let user = null
 let lastLink = null
+let artwork = null
+let imageRequest = 0
+let previewUrl = null
+let previewRequest = 0
+let imageBusy = false
+let downloadBusy = false
 
 async function init() {
   try {
@@ -15,8 +21,8 @@ async function init() {
   }
 
   if ($('nav')) $('nav').innerHTML = user
-    ? `<a href="/dashboard">Dashboard</a><a href="/account">Account</a>`
-    : `<a href="/login">Log in</a><a class="btn btn-sm" href="/signup">Get started</a>`
+    ? `<a href="/qr-code-generator">QR codes</a><a class="nav-action" href="/dashboard">Dashboard</a>`
+    : `<a href="/qr-code-generator">QR codes</a><a href="/pricing">Pricing</a><a class="nav-action" href="/login">Log in</a>`
 
   // Custom aliases need an account. Show the field either way so people can see
   // what an account gets them, but say so plainly rather than hiding it.
@@ -72,6 +78,7 @@ function setErr(text, extraHtml = '') {
     return
   }
   el.textContent = text
+  el.hidden = !text
   if (extraHtml) el.innerHTML += extraHtml
 }
 
@@ -112,6 +119,12 @@ async function create(e) {
     }
 
     lastLink = data
+    artwork = null
+    imageRequest++
+    imageBusy = false
+    if ($('qr-image-file')) $('qr-image-file').value = ''
+    syncArtwork()
+    setQrStatus('')
     if (!user && data.manageToken) window.GuestLinks.add(data)
 
     $('result-link').textContent = data.shortUrl.replace(/^https?:\/\//, '')
@@ -149,15 +162,121 @@ async function create(e) {
   }
 }
 
+function setQrStatus(message) {
+  if ($('qr-image-status')) $('qr-image-status').textContent = message
+}
+
+function syncArtwork() {
+  if ($('qr-image-clear')) $('qr-image-clear').hidden = !artwork
+  if ($('qr-placement')) $('qr-placement').disabled = !artwork || imageBusy
+  if ($('qr-png')) $('qr-png').disabled = imageBusy || downloadBusy
+  if ($('qr-svg')) $('qr-svg').disabled = imageBusy || downloadBusy
+}
+
+function qrRequest({ size, download = false }) {
+  const params = new URLSearchParams({ size: String(size), name: lastLink.slug })
+  if (download) params.set('download', '1')
+  if (artwork) {
+    params.set('slug', lastLink.slug)
+    return fetch('/api/qr?' + params, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artwork, placement: $('qr-placement').value }),
+    })
+  }
+  params.set('data', lastLink.shortUrl)
+  return fetch('/api/qr?' + params)
+}
+
+async function renderQr() {
+  const seq = ++previewRequest
+  $('qr-preview').setAttribute('aria-busy', 'true')
+  try {
+    const res = await qrRequest({ size: 320 })
+    if (!res.ok) throw new Error(await QrImage.responseError(res))
+    const blob = await res.blob()
+    if (seq !== previewRequest) return
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    previewUrl = URL.createObjectURL(blob)
+    const img = new Image()
+    img.src = previewUrl
+    img.alt = 'QR code for ' + lastLink.slug
+    $('qr-preview').replaceChildren(img)
+  } catch (err) {
+    if (seq === previewRequest) setQrStatus(err.message || 'Could not preview this QR code.')
+  } finally {
+    if (seq === previewRequest) $('qr-preview').removeAttribute('aria-busy')
+  }
+}
+
 function openQr() {
   if (!lastLink) return
-  const d = encodeURIComponent(lastLink.shortUrl)
-  $('qr-preview').innerHTML = `<img src="/api/qr?data=${d}&format=svg" alt="QR code" />`
   $('qr-target').textContent = lastLink.shortUrl
-  $('qr-png').href = `/api/qr?data=${d}&format=png&download=1&name=${encodeURIComponent(lastLink.slug)}`
-  $('qr-svg').href = `/api/qr?data=${d}&format=svg&download=1&name=${encodeURIComponent(lastLink.slug)}`
   $('qr-modal').classList.add('show')
+  $('qr-close').focus()
+  syncArtwork()
+  renderQr()
 }
+
+function closeQr() {
+  if (!$('qr-modal')?.classList.contains('show')) return
+  $('qr-modal').classList.remove('show')
+  $('result-qr').focus()
+}
+
+async function downloadQr(format, event) {
+  event.preventDefault()
+  if (!lastLink || imageBusy || downloadBusy) return
+  const name = lastLink.slug
+  downloadBusy = true
+  syncArtwork()
+  setQrStatus('')
+  try {
+    const res = await qrRequest({ size: 1024, download: true })
+    if (!res.ok) throw new Error(await QrImage.responseError(res))
+    const blob = await res.blob()
+    QrImage.download(format === 'png' ? await QrImage.pngFromSvg(blob) : blob, name + '.' + format)
+  } catch (err) {
+    setQrStatus(err.message || 'Could not download this code.')
+  } finally {
+    downloadBusy = false
+    syncArtwork()
+  }
+}
+
+on('qr-image-file', 'change', async (event) => {
+  const file = event.target.files?.[0]
+  if (!file) return
+  const seq = ++imageRequest
+  imageBusy = true
+  syncArtwork()
+  setQrStatus('Preparing image…')
+  try {
+    const image = await QrImage.prepare(file)
+    if (seq !== imageRequest) return
+    artwork = image
+    setQrStatus('Image added. Test a printed copy before ordering.')
+    await renderQr()
+  } catch (err) {
+    if (seq === imageRequest) setQrStatus(err.message || 'Could not read that image.')
+  } finally {
+    if (seq === imageRequest) {
+      imageBusy = false
+      event.target.value = ''
+      syncArtwork()
+    }
+  }
+})
+on('qr-image-clear', 'click', () => {
+  imageRequest++
+  imageBusy = false
+  artwork = null
+  syncArtwork()
+  setQrStatus('')
+  renderQr()
+})
+on('qr-placement', 'change', renderQr)
+on('qr-svg', 'click', (e) => downloadQr('svg', e))
+on('qr-png', 'click', (e) => downloadQr('png', e))
 
 on('create-form', 'submit', create)
 
@@ -174,8 +293,9 @@ on('result-copy', 'click', () => {
 })
 
 on('result-qr', 'click', openQr)
-on('qr-close', 'click', () => $('qr-modal').classList.remove('show'))
-on('qr-modal', 'click', (e) => e.target === $('qr-modal') && $('qr-modal').classList.remove('show'))
+on('qr-close', 'click', closeQr)
+on('qr-modal', 'click', (e) => { if (e.target === $('qr-modal')) closeQr() })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeQr() })
 
 
 init()

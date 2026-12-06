@@ -211,3 +211,62 @@ test('a code cannot be generated for another account by short code', async () =>
   const res = await request(app).get(`/api/qr?slug=${made.body.slug}`).set('Cookie', mine.cookie)
   assert.equal(res.status, 404)
 })
+
+test('one-off images can be previewed or exported without changing the stored link', async () => {
+  const me = await signup()
+  const made = await request(app).post('/api/links').set('Cookie', me.cookie).send({ url: 'https://example.com/photo?utm_medium=print' })
+  const { slug } = made.body
+  for (const placement of ['center', 'above']) {
+    const qr = await request(app).post('/api/qr').query({ slug, download: '1' }).set('Cookie', me.cookie)
+      .send({ artwork: PNG_PIXEL, placement })
+    assert.equal(qr.status, 200)
+    assert.match(qr.headers['content-disposition'], /attachment/)
+    assert.match(svgOf(qr), /<image href="data:image\/png;base64,/)
+  }
+  const plain = await request(app).get('/api/qr').query({ slug }).set('Cookie', me.cookie)
+  assert.doesNotMatch(svgOf(plain), /<image/)
+  const visitor = 'Mozilla/5.0 (iPhone) AppleWebKit/605 Mobile Safari/604'
+  const scans = await Promise.all(Array.from({ length: 6 }, () => request(app)
+    .get(`/${slug}?s=qr`).set('User-Agent', visitor).set('x-vercel-ip-country', 'US')))
+  for (const scan of scans) {
+    assert.equal(scan.status, 302)
+    assert.equal(scan.headers.location, 'https://example.com/photo?utm_medium=print')
+  }
+  await request(app).get(`/${slug}?s=qr`).set('User-Agent', 'Slackbot-LinkExpanding 1.0')
+  const stats = await store.linkSummary(slug)
+  assert.equal(stats.channels.qr, 6)
+  assert.equal(stats.visitors, 1)
+  assert.equal(stats.botClicks, 1)
+  assert.equal(stats.countries.US, 6)
+})
+
+test('one-off image validation rejects invalid files, other accounts and inactive links', async () => {
+  const me = await signup()
+  const other = await signup()
+  const made = await request(app).post('/api/links').set('Cookie', me.cookie).send({ url: 'example.com/photo' })
+  const post = (body, cookie = me.cookie) =>
+    request(app).post('/api/qr').query({ slug: made.body.slug }).set('Cookie', cookie).send(body)
+  assert.equal((await post({ artwork: 'data:image/png;base64,PHN2Zz4=', placement: 'center' })).status, 400)
+  assert.equal((await post({ artwork: 'data:image/png;base64,' + 'A'.repeat(60 * 1024), placement: 'center' })).status, 413)
+  assert.equal((await post({ artwork: PNG_PIXEL, placement: 'center' }, other.cookie)).status, 404)
+  const link = await store.get(made.body.slug)
+  await store.add({ ...link, status: 'disabled' })
+  assert.equal((await post({ artwork: PNG_PIXEL, placement: 'center' })).status, 409)
+})
+
+test('visits honor scheduled, disabled, expired and flagged link states', async () => {
+  const samples = [
+    ['qr-scheduled', { startsAt: Date.now() + 864e5 }, 404, /Not live yet/i, 0],
+    ['qr-expired', { expiresAt: Date.now() - 1000 }, 410, /Link expired/i, 0],
+    ['qr-disabled', { status: 'disabled' }, 410, /Link disabled/i, 0],
+    ['qr-flagged', { status: 'flagged' }, 200, /Hold on/i, 1],
+  ]
+  for (const [slug, state, status, copy, tracked] of samples) {
+    await store.add({ slug, url: 'https://example.com/state', ...state })
+    const res = await request(app).get(`/${slug}?s=qr`).set('User-Agent', 'Mozilla/5.0 Chrome/120 Safari/537.36')
+    assert.equal(res.status, status, slug)
+    assert.match(res.text, copy)
+    assert.equal(res.headers.location, undefined)
+    assert.equal((await store.linkSummary(slug)).channels?.qr || 0, tracked)
+  }
+})

@@ -55,6 +55,7 @@ import {
   priceOf,
 } from './lib/plans.js'
 import { validateUrl, checkStored, applyUtm, registrableDomain } from './lib/urls.js'
+import { validateContactCard, makeVCard, renderContactCard } from './lib/contact-card.js'
 import { hit, limit, usage as budgetUsage, clientId, clientIp, hashClient } from './lib/ratelimit.js'
 import { classifyRequest } from './lib/bots.js'
 import { checkIntegrity, applyFixes } from './lib/integrity.js'
@@ -333,7 +334,7 @@ app.use(
 const NOINDEX_PREFIXES = [
   '/dashboard', '/links', '/link', '/analytics', '/campaigns', '/qr',
   '/settings', '/account', '/developers', '/admin', '/track',
-  '/api', '/auth', '/login', '/signup',
+  '/api', '/auth', '/login', '/signup', '/card',
 ]
 
 app.use((req, res, next) => {
@@ -417,7 +418,7 @@ app.use(async (req, res, next) => {
 const ROUTE_NAMES = [
   'api', 'auth', 'admin', 'login', 'signup', 'logout', 'dashboard', 'account',
   'health', 'privacy', 'terms', 'links', 'link', 'analytics', 'qr', 'campaigns',
-  'billing', 'settings', 'developers', 'report', 'track', 'claim', 'pricing',
+  'billing', 'settings', 'developers', 'report', 'track', 'claim', 'pricing', 'card',
   'about', 'contact', 'blog', 'docs', 'help', 'support', 'status', 'app', 'www',
   'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon.svg',
 ]
@@ -443,14 +444,17 @@ const RESERVED = buildReserved()
  * canonical host keeps working for every link regardless, so switching a domain
  * on or off never breaks links already shared.
  */
+function usableQrDomains(user) {
+  if (!CUSTOM_DOMAINS_LIVE || user?.status === 'suspended') return []
+  // Legacy verified domains keep working. A domain waiting on HTTPS must not
+  // be advertised or printed, even though routing may already be registered.
+  return (user?.domains || []).filter((d) => d.status === 'active' || d.status === 'verified')
+}
+
 function shortUrlFor(slug, user) {
-  const live = (user?.domains || []).filter(
-    (d) => LIVE_DOMAIN_STATES.has(d.status) || d.status === 'verified',
-  )
-  // The account's chosen default wins; otherwise the first one that works.
+  const live = usableQrDomains(user)
   const brand = live.find((d) => d.isDefault) || live[0]
-  if (CUSTOM_DOMAINS_LIVE && brand) return `https://${brand.domain}/${slug}`
-  return `${BASE_URL}/${slug}`
+  return brand ? `https://${brand.domain}/${slug}` : `${BASE_URL}/${slug}`
 }
 
 const shortUrl = (slug) => `${BASE_URL}/${slug}`
@@ -517,6 +521,7 @@ function publicLink(l, { admin = false, user = null } = {}) {
   // The owner (and an admin) can see where this link used to point, and how
   // much traffic it has been getting, so changing it is an informed decision.
   if (admin || (user && l.owner === user.id)) {
+    if (l.contactCard) out.contactCard = l.contactCard
     const depth = admin ? HISTORY_CAP : historyDepth(user)
     out.history = (l.history || []).slice(0, depth)
     // What a deeper plan would show, so the UI can say what is behind the
@@ -1164,7 +1169,7 @@ const domainView = (user, d) => ({
   domain: d.domain,
   status: d.status || 'pending_dns',
   statusLabel: DOMAIN_STATES[d.status] || DOMAIN_STATES.pending_dns,
-  live: LIVE_DOMAIN_STATES.has(d.status),
+  live: usableQrDomains(user).some((entry) => entry.domain === d.domain),
   addedAt: d.addedAt || null,
   verifiedAt: d.verifiedAt || null,
   lastCheckedAt: d.lastCheckedAt || null,
@@ -1183,6 +1188,7 @@ app.get('/api/domains', requireUser, (req, res) => {
     entitled: can(req.user, 'customDomains'),
     limit: limitFor(req.user, 'domains'),
     autoAttach: domainPlatformEnabled(),
+    defaultBaseUrl: BASE_URL,
   })
 })
 
@@ -1525,6 +1531,14 @@ app.get('/api/config', (_req, res) =>
  */
 app.post('/api/links', requireScope('links:write'), async (req, res) => {
   const user = req.user || null
+  const isContact = Object.hasOwn(req.body || {}, 'contactCard')
+  if (isContact && !user) return res.status(401).json({ error: 'Sign in to create a digital business card.', needsAccount: true })
+  let contactCard
+  if (isContact) {
+    const result = validateContactCard(req.body.contactCard, { blocked: await blockedDomains(), selfHost: SELF_HOST })
+    if (result.error) return res.status(400).json({ error: result.error })
+    contactCard = result.card
+  }
   const guest = user ? null : guestId(req, res)
 
   const tooMany = (message, r) => {
@@ -1541,7 +1555,7 @@ app.post('/api/links', requireScope('links:write'), async (req, res) => {
 
   // Validate before spending quota: a mistyped URL should not cost a guest one
   // of their five links.
-  const built = await buildLinkPayload(req, { user })
+  const built = isContact ? { score: 0, signals: [] } : await buildLinkPayload(req, { user })
   if (built.error) return res.status(built.error.status).json(built.error.body)
 
   const wantsAlias = Boolean(String(req.body?.alias || '').trim())
@@ -1624,12 +1638,13 @@ app.post('/api/links', requireScope('links:write'), async (req, res) => {
 
   const record = {
     slug,
-    url: built.url,
+    url: contactCard ? `${BASE_URL}/card/${slug}` : built.url,
+    ...(contactCard ? { contactCard } : {}),
     owner: user ? user.id : null,
     guest: !user,
     guestTokenHash: guestToken ? hashGuestToken(guestToken) : null,
     expiresAt: user ? null : Date.now() + guestTtlDays * 864e5,
-    title: String(req.body?.title || '').trim().slice(0, 200) || null,
+    title: contactCard?.name || String(req.body?.title || '').trim().slice(0, 200) || null,
     campaign: (user && req.body?.campaign) || null,
     tags: user && Array.isArray(req.body?.tags) ? req.body.tags.slice(0, 10).map((t) => String(t).slice(0, 40)) : [],
     status: flagged ? 'flagged' : 'active',
@@ -1858,8 +1873,10 @@ app.get('/api/links', requireUser, requireScope('links:read'), async (req, res) 
   const status = String(req.query.status || '').trim()
   const campaign = String(req.query.campaign || '').trim()
   const tag = String(req.query.tag || '').trim()
+  const slug = typeof req.query.slug === 'string' ? req.query.slug : ''
 
   let list = all
+  if (slug) list = list.filter((l) => l.slug === slug)
   if (q) list = list.filter((l) => l.slug.toLowerCase().includes(q) || (l.url || '').toLowerCase().includes(q) || (l.title || '').toLowerCase().includes(q))
   if (status) list = list.filter((l) => effectiveStatus(l) === status)
   if (campaign) list = list.filter((l) => l.campaign === campaign)
@@ -1889,6 +1906,17 @@ app.patch('/api/links/:slug', requireUser, requireScope('links:write'), async (r
   const link = await store.get(req.params.slug)
   if (!link) return res.status(404).json({ error: 'Link not found' })
   if (link.owner !== req.user.id) return res.status(403).json({ error: 'Not your link' })
+
+  if (link.contactCard && (req.body?.url !== undefined || req.body?.rules !== undefined)) {
+    return res.status(400).json({ error: 'Edit this business card in QR Codes. Its printed link stays the same.' })
+  }
+  if (Object.hasOwn(req.body || {}, 'contactCard')) {
+    if (!link.contactCard) return res.status(400).json({ error: 'Create a new digital business card instead of converting this link.' })
+    const result = validateContactCard(req.body.contactCard, { blocked: await blockedDomains(), selfHost: SELF_HOST })
+    if (result.error) return res.status(400).json({ error: result.error })
+    link.contactCard = result.card
+    link.title = result.card.name
+  }
 
   if (req.body?.url !== undefined) {
     const built = await buildLinkPayload(req, { user: req.user })
@@ -1965,6 +1993,8 @@ app.post('/api/links/:slug/revert', requireUser, requireScope('links:write'), as
   const link = await store.get(req.params.slug)
   if (!link) return res.status(404).json({ error: 'Link not found' })
   if (link.owner !== req.user.id) return res.status(403).json({ error: 'Not your link' })
+
+  if (link.contactCard) return res.status(400).json({ error: 'A business card always opens its contact page.' })
 
   const at = Number(req.body?.changedAt)
   // Only as far back as the plan goes. The record may hold more — an account
@@ -2194,7 +2224,7 @@ app.get('/api/cron/health-check', async (req, res) => {
     if (owner && can(owner, 'healthMonitoring')) watched.add(id)
   }
   const due = dueLinks(
-    all.filter((l) => l.owner && watched.has(l.owner)),
+    all.filter((l) => !l.contactCard && l.owner && watched.has(l.owner)),
     { limit: limitN },
   )
 
@@ -2415,7 +2445,7 @@ function qrStyleFor(user) {
 
 /** Is this one of our own short URLs? */
 function ownShortUrl(text, user) {
-  const hosts = [BASE_URL, ...(user?.domains || []).map((d) => `https://${d.domain}`)]
+  const hosts = [BASE_URL, ...usableQrDomains(user).map((d) => `https://${d.domain}`)]
   for (const base of hosts) {
     if (!text.startsWith(base + '/')) continue
     const rest = text.slice(base.length + 1)
@@ -2424,8 +2454,27 @@ function ownShortUrl(text, user) {
   return null
 }
 
-app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), async (req, res) => {
+app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), serveQr)
+app.post('/api/qr', requireScope('qr:read'), limit('redirect:minute'), serveQr)
+
+async function serveQr(req, res) {
+  const withArtwork = req.method === 'POST'
+  const artwork = req.body?.artwork
+  if (withArtwork && (!req.query.slug || req.query.data || (artwork !== null && typeof artwork !== 'string'))) {
+    return res.status(400).json({ error: 'Choose a short link and a PNG, JPEG or WebP image.' })
+  }
+  if (withArtwork && artwork?.length > MAX_QR_LOGO_BYTES) {
+    return res.status(413).json({ error: 'That image is too large. Try a smaller image.' })
+  }
+  const placement = req.body?.placement
+  if (withArtwork && ((artwork !== null && !validQrImage(artwork)) || !['center', 'above'].includes(placement))) {
+    return res.status(400).json({ error: 'Choose a valid PNG, JPEG or WebP image and placement.' })
+  }
   let data = String(req.query.data || '').slice(0, 2048)
+  const qrDomain = typeof req.query.domain === 'string' ? req.query.domain.toLowerCase() : ''
+  if (req.query.domain !== undefined && (!qrDomain || data || !req.query.slug)) {
+    return res.status(400).json({ error: 'Choose a domain for a saved short link.' })
+  }
 
   // Addressing a link by its short code is the normal case, and it means the
   // caller never has to know how the short URL is built.
@@ -2434,7 +2483,16 @@ app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), async (req
     const link = await store.get(slug)
     if (!link) return res.status(404).send('no such link')
     if (link.owner && link.owner !== req.user?.id) return res.status(404).send('no such link')
-    data = shortUrlFor(slug, req.user)
+    if ((withArtwork || qrDomain) && !['active', 'scheduled'].includes(effectiveStatus(link))) {
+      return res.status(409).json({ error: 'Choose an active or scheduled link before making a QR code.' })
+    }
+    if (qrDomain === 'canonical') data = shortUrl(slug)
+    else if (qrDomain) {
+      if (!link.owner || !usableQrDomains(req.user).some((d) => d.domain === qrDomain)) {
+        return res.status(409).json({ error: 'This domain is not ready. Check it in Settings or choose the Ashrt domain.' })
+      }
+      data = `https://${qrDomain}/${slug}`
+    } else data = shortUrlFor(slug, req.user)
   }
   if (!data) return res.status(400).send('missing data')
 
@@ -2443,7 +2501,10 @@ app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), async (req
 
   // Mark our own codes so a scan can be counted as a scan. Anything the caller
   // already put on the URL is left alone.
-  if (ours && !data.includes('?')) data += '?s=qr'
+  if (ours && !data.includes('?')) {
+    data += '?s=qr'
+    res.set('X-Qr-Target', data)
+  }
 
   const style = qrStyleFor(req.user)
 
@@ -2462,6 +2523,14 @@ app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), async (req
     if (QR_EC_LEVELS.includes(q.ec)) style.ecLevel = q.ec
     if (q.caption !== undefined) style.caption = String(q.caption).replace(/[<>]/g, '').slice(0, 40)
     if (q.frame !== undefined) style.frame = q.frame === '1' || q.frame === 'true'
+  }
+
+  if (withArtwork) {
+    // One-off uploads are never written to the account or link. Paid controls
+    // and saved account styles still have their existing entitlement checks.
+    style.logo = artwork
+    style.placement = placement
+    if (placement === 'above') style.light = '#FFFFFF'
   }
 
   const name = String(req.query.name || 'qr').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 60) || 'qr'
@@ -2490,9 +2559,9 @@ app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), async (req
     // PNG stays for API callers and anything that cannot render SVG. It is the
     // plain code: styling, logos and captions are drawn in SVG, which the
     // browser turns into a PNG at whatever resolution the person asks for.
-    if (req.query.format === 'png') {
+    if (!withArtwork && req.query.format === 'png') {
       const buf = await QRCode.toBuffer(data, {
-        margin: 1,
+        margin: 4,
         color: { dark: style.dark, light: style.light === 'transparent' ? '#FFFFFF' : style.light },
         type: 'png',
         width: size,
@@ -2507,7 +2576,7 @@ app.get('/api/qr', requireScope('qr:read'), limit('redirect:minute'), async (req
   } catch {
     res.status(500).send('qr error')
   }
-})
+}
 
 /**
  * The account's saved QR style.
@@ -2526,6 +2595,14 @@ app.get('/api/qr/style', requireUser, (req, res) => {
 
 /** A logo has to be small: it is stored on the account and sent with every code. */
 const MAX_QR_LOGO_BYTES = 48 * 1024
+function validQrImage(logo) {
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(logo || ''))
+  if (!match || match[2].length % 4 !== 0) return false
+  const bytes = Buffer.from(match[2], 'base64')
+  if (match[1] === 'png') return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  if (match[1] === 'jpeg') return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+  return bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP'
+}
 
 app.patch('/api/qr/style', requireUser, async (req, res) => {
   const deny = requireFeature(req.user, 'brandedQr', 'QR customisation')
@@ -2553,11 +2630,11 @@ app.patch('/api/qr/style', requireUser, async (req, res) => {
       // Only a real image data URI, and only a small one. An SVG logo can carry
       // script, so it is not accepted: it would be served back inside our own
       // SVG and rendered on our own origin.
-      if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo)) {
-        return res.status(400).json({ error: 'Upload a PNG, JPEG or WebP image.' })
-      }
       if (logo.length > MAX_QR_LOGO_BYTES) {
         return res.status(413).json({ error: `That image is too large. Keep it under ${Math.round(MAX_QR_LOGO_BYTES / 1024)}KB.` })
+      }
+      if (!validQrImage(logo)) {
+        return res.status(400).json({ error: 'Upload a PNG, JPEG or WebP image.' })
       }
       next.logo = logo
     }
@@ -3512,6 +3589,25 @@ const interstitialPage = (link) =>
      <a class="btn" rel="nofollow noreferrer" href="${link.url}">Continue anyway</a>
      <p class="msg-foot"><a href="/report">Report this link</a> &middot; <a href="/">ashrt.link</a></p>`,
   )
+
+// Contact pages do not count extra hits. The short-link redirect records the
+// click or scan once, and going straight to the page or vCard is read-only.
+app.get(['/card/:slug', '/card/:slug/contact.vcf'], limit('redirect:minute'), async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  const slug = req.params.slug
+  const link = /^[a-zA-Z0-9_-]{1,32}$/.test(slug) ? await store.get(slug) : null
+  if (!link?.contactCard || effectiveStatus(link) !== 'active') {
+    return res.status(404).type('html').send(notFoundPage())
+  }
+  const card = { ...link.contactCard }
+  if (card.website && !checkStored(card.website, { blocked: await blockedDomains() }).ok) card.website = ''
+  if (req.path.endsWith('/contact.vcf')) {
+    res.set('Content-Disposition', `inline; filename="${slug}.vcf"`)
+    return res.set('Content-Type', 'text/vcard; charset=utf-8').send(makeVCard(card))
+  }
+  res.set('Referrer-Policy', 'no-referrer')
+  return res.type('html').send(renderContactCard(card, slug))
+})
 
 app.get('/:slug', limit('redirect:minute'), async (req, res) => {
   const slug = req.params.slug

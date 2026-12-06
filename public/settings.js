@@ -103,7 +103,7 @@ function domainRow(d, total) {
       <span class="mono">${escapeHtml(d.domain)}${d.isDefault && total > 1 ? ' <span class="dom-default">default</span>' : ''}</span>
       <span class="dom-status ${tone}">${escapeHtml(d.statusLabel || d.status)}</span>
       <span class="dom-row-actions">
-        ${d.live ? '' : `<button class="btn btn-sm" data-verify="${escapeHtml(d.domain)}">Check DNS</button>`}
+        ${d.live ? '' : `<button class="btn btn-sm" data-verify="${escapeHtml(d.domain)}">Check domain</button>`}
         ${d.live && !d.isDefault ? `<button class="btn btn-ghost btn-sm" data-default="${escapeHtml(d.domain)}">Make default</button>` : ''}
         <button class="icon-btn danger" data-del="${escapeHtml(d.domain)}" title="Remove">✕</button>
       </span>
@@ -124,7 +124,7 @@ function domainRow(d, total) {
            </div>`
         : `<div class="dom-dns">
              ${(d.records || []).map(recordRow).join('')}
-             <div class="dom-dns-note">DNS can take a few minutes to spread. Press Check DNS once both records are published.</div>
+             <div class="dom-dns-note">DNS can take a few minutes to spread. Press Check domain once both records are published.</div>
            </div>`
     }`
 }
@@ -146,7 +146,7 @@ async function verifyDomain(domain, btn) {
     $('dom-err').textContent = 'Network error. Try again.'
   } finally {
     btn.disabled = false
-    btn.textContent = 'Check DNS'
+    btn.textContent = 'Check domain'
   }
 }
 

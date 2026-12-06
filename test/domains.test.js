@@ -353,3 +353,44 @@ test('removing the default promotes another domain rather than leaving none', as
   assert.equal(after.domains.length, 1)
   assert.equal(after.domains[0].isDefault, true)
 })
+
+test('a saved QR can explicitly use an owned domain or the canonical host', async () => {
+  const owner = await signup()
+  await forceVerify(owner.id, 'go.qr-owner.example')
+  await forceVerify(owner.id, 'cards.qr-owner.example')
+  const saved = await request(app).post('/api/links').set('Cookie', owner.cookie)
+    .send({ url: 'https://example.com/card?utm_medium=print', title: 'Business card', alias: 'saved-card' })
+  assert.equal(saved.status, 200)
+  const { slug } = saved.body
+
+  const list = await request(app).get('/api/links').query({ q: 'Business card' }).set('Cookie', owner.cookie)
+  assert.equal(list.body.links[0].slug, slug)
+  const qr = (domain, cookie = owner.cookie) =>
+    request(app).get('/api/qr').query({ slug, domain }).set('Cookie', cookie)
+  assert.equal((await qr('cards.qr-owner.example')).headers['x-qr-target'],
+    'https://cards.qr-owner.example/saved-card?s=qr')
+  assert.equal((await qr('canonical')).headers['x-qr-target'],
+    'http://localhost:4999/saved-card?s=qr')
+  assert.equal((await qr('not-owned.example')).status, 409)
+  assert.equal((await qr('cards.qr-owner.example', (await signup()).cookie)).status, 404)
+
+  const scan = await request(app).get('/saved-card?s=qr')
+    .set('Host', 'cards.qr-owner.example').set('User-Agent', BROWSER)
+  assert.equal(scan.status, 302)
+  assert.equal(scan.headers.location, 'https://example.com/card?utm_medium=print')
+  assert.equal((await store.linkSummary(slug)).channels.qr, 1)
+})
+
+test('a domain awaiting HTTPS cannot be selected or become the default printed URL', async () => {
+  const owner = await signup()
+  const user = await users.getById(owner.id)
+  user.domains = [{ domain: 'tls-wait.example', status: 'pending_ssl', isDefault: true }]
+  await users.update(user)
+  const list = await request(app).get('/api/domains').set('Cookie', owner.cookie)
+  assert.equal(list.body.domains[0].live, false)
+  assert.equal(list.body.defaultBaseUrl, 'http://localhost:4999')
+  const made = await request(app).post('/api/links').set('Cookie', owner.cookie).send({ url: 'example.com/awaiting' })
+  assert.match(made.body.shortUrl, /^http:\/\/localhost:4999\//)
+  const qr = await request(app).get('/api/qr').query({ slug: made.body.slug, domain: 'tls-wait.example' }).set('Cookie', owner.cookie)
+  assert.equal(qr.status, 409)
+})

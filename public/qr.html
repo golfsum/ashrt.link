@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
     <title>QR Codes · ashrt.link</title>
   </head>
@@ -25,23 +26,78 @@
             </div>
           </header>
 
-          <div id="pro-banner" class="panel-card pro-banner" hidden>
-            <div>
-              <b>Design your codes</b>
-              <p class="panel-sub" style="margin:4px 0 0">
-                Colours, dot and corner styles, your logo in the middle, a frame and a caption. On Pro.
-              </p>
+          <section class="panel-card qr-picker">
+            <div class="qr-mode">
+              <button id="existing-mode" class="btn btn-sm" type="button" aria-pressed="true">Use an existing link</button>
+              <button id="new-mode" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Create a new link</button>
+              <button id="contact-mode" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Digital business card</button>
             </div>
-            <a class="btn btn-sm" href="/account">Upgrade to Pro</a>
-          </div>
+            <div id="existing-panel">
+              <form id="qr-search-form" class="qr-field-grid">
+                <label>Find a saved link<input id="qr-search" type="search" placeholder="Name, short code, or website" /></label>
+                <button class="btn btn-ghost btn-sm" type="submit">Search</button>
+              </form>
+              <label class="qr-picker-select">Saved link<select id="qr-link" disabled></select></label>
+              <button id="qr-more" class="link-btn" type="button" hidden>Load more links</button>
+              <p id="qr-list-note" class="panel-sub" role="status"></p>
+            </div>
+            <form id="new-panel" class="qr-new-form" hidden>
+              <label>Destination URL<input id="qr-new-url" type="text" inputmode="url" placeholder="https://yourbusiness.com/quote" required /></label>
+              <div class="qr-field-grid">
+                <label>Link name (optional)<input id="qr-new-title" maxlength="200" placeholder="Business card" /></label>
+                <label>Custom short code (optional)<input id="qr-new-alias" pattern="[a-zA-Z0-9_\-]{2,32}" maxlength="32" placeholder="business-card" /></label>
+              </div>
+              <button id="qr-create" class="btn btn-sm" type="submit">Create and save link</button>
+              <p id="qr-create-status" class="panel-sub" role="status"></p>
+            </form>
+            <form id="contact-panel" class="qr-new-form" hidden>
+              <div>
+                <h2 id="contact-form-title">Create a digital business card</h2>
+                <p class="panel-sub">The details you enter become public to anyone with the link. You can edit them later without changing the QR code.</p>
+              </div>
+              <div class="qr-field-grid">
+                <label>Display name<input id="contact-name" name="name" maxlength="100" placeholder="Desert Detail" required /></label>
+                <label>Company (optional)<input name="company" maxlength="100" placeholder="Company name" /></label>
+                <label>Role (optional)<input name="title" maxlength="80" placeholder="Owner" /></label>
+                <label>Phone (optional)<input name="phone" type="tel" maxlength="45" placeholder="+1 520 555 0100" /></label>
+                <label>Email (optional)<input name="email" type="email" maxlength="254" placeholder="hello@example.com" /></label>
+                <label>Website (optional)<input name="website" inputmode="url" maxlength="2048" placeholder="https://example.com" /></label>
+              </div>
+              <label class="contact-checkbox"><input type="checkbox" name="text" /> Show a Text button when a phone number is provided</label>
+              <label id="contact-alias-field">Custom short code (optional)<input name="alias" pattern="[a-zA-Z0-9_\-]{2,32}" maxlength="32" placeholder="desertdetail" /></label>
+              <button id="contact-save" class="btn btn-sm" type="submit">Create business card</button>
+              <p id="contact-status" class="panel-sub" role="status"></p>
+            </form>
+            <div class="qr-domain-picker">
+              <label class="qr-picker-select">Domain printed in the QR<select id="qr-domain" disabled></select></label>
+              <p id="qr-domain-note" class="panel-sub" role="status"></p>
+              <a href="/settings">Manage custom domains</a>
+            </div>
+          </section>
 
-          <section id="editor" class="panel-card qr-editor" hidden>
+          <section class="panel-card qr-editor" aria-label="QR preview and downloads">
             <div class="qr-editor-preview">
               <div id="preview" class="qr-preview-lg"></div>
-              <div class="qr-editor-note" id="preview-note">Previewing your first link</div>
+              <div class="qr-editor-note" id="preview-note" role="status">Choose a link to preview its code.</div>
+              <a id="preview-url" class="qr-preview-url mono" href="#" target="_blank" rel="noreferrer" hidden></a>
+              <div class="qr-contact-actions" id="qr-contact-actions" hidden>
+                <button class="btn btn-ghost btn-sm" id="contact-edit" type="button">Edit contact details</button>
+                <a class="btn btn-ghost btn-sm" id="contact-view" href="#" target="_blank" rel="noreferrer">Open contact page</a>
+              </div>
+              <div class="qr-card-actions">
+                <button id="selected-png" class="btn btn-ghost btn-sm" type="button" disabled>PNG</button>
+                <button id="selected-svg" class="btn btn-ghost btn-sm" type="button" disabled>SVG</button>
+                <button id="selected-print" class="btn btn-ghost btn-sm" type="button" disabled>Print</button>
+              </div>
             </div>
 
-            <div class="qr-editor-controls">
+            <div id="pro-banner" class="qr-editor-controls" hidden>
+              <h2>Save a reusable style</h2>
+              <p class="panel-sub">Pro lets you reuse your logo, colors, and style across your codes.</p>
+              <a class="btn btn-sm" href="/account">See plans</a>
+            </div>
+
+            <div id="editor" class="qr-editor-controls" hidden>
               <div class="qr-ctrl-row">
                 <label class="field-label" for="fg">Code</label>
                 <input id="fg" type="color" value="#0A0A0A" />
@@ -76,7 +132,7 @@
                 <input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
                 <button id="logo-pick" class="btn btn-ghost btn-sm">Upload</button>
                 <button id="logo-clear" class="btn btn-ghost btn-sm" hidden>Remove</button>
-                <span class="qr-editor-note">PNG, JPEG or WebP, under 48KB</span>
+                <span class="qr-editor-note">PNG, JPEG or WebP, up to 12 MB. Resized automatically.</span>
               </div>
 
               <div id="qr-err" class="auth-err"></div>
@@ -87,13 +143,12 @@
             </div>
           </section>
 
-          <div id="grid" class="qr-grid"></div>
-          <div id="empty" class="chart-empty" hidden>No links yet. Create one to get its QR code.</div>
         </div>
       </main>
     </div>
 
     <script src="/shell.js"></script>
+    <script src="/qr-image.js"></script>
     <script src="/qr.js"></script>
   </body>
 </html>

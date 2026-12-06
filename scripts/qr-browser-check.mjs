@@ -1,0 +1,287 @@
+/**
+ * Optional browser smoke check. Install playwright and jsqr without saving
+ * them, then run with Playwright Chromium or set CHROMIUM_PATH.
+ */
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import jsQR from 'jsqr'
+import pngjs from 'pngjs'
+
+const { PNG } = pngjs
+const data = await mkdtemp(join(tmpdir(), 'ashrt-browser-'))
+const port = process.env.ASHRT_CHECK_PORT || 4827
+const base = `http://127.0.0.1:${port}`
+process.env.ASHRT_DATA_DIR = data
+process.env.BASE_URL = base
+process.env.SESSION_SECRET = 'ashrt-local-browser-smoke-test-value'
+const { default: app } = await import('../server.js')
+const server = await new Promise((resolve, reject) => {
+  const instance = app.listen(port, '127.0.0.1', () => resolve(instance))
+  instance.on('error', reject)
+})
+let browser
+try {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
+  for (const width of [1280, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 850 }, acceptDownloads: true })
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(base, { waitUntil: 'domcontentloaded' })
+    await page.locator('h1').filter({ hasText: 'Short links that count.' }).waitFor()
+    await page.locator('.home-cover img').evaluate((img) => img.decode())
+    assert.equal(await page.locator('.home-report').getByText('Example data').count(), 1)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    if (process.env.ASHRT_CHECK_SCREENSHOT && width === 1280) {
+      await page.locator('#home-plans .plan').first().waitFor()
+      await page.locator('footer').scrollIntoViewIfNeeded()
+      await page.evaluate(async () => {
+        await Promise.all([...document.images].map((image) => image.decode()))
+        window.scrollTo(0, 0)
+      })
+      await page.screenshot({ path: process.env.ASHRT_CHECK_SCREENSHOT, fullPage: true })
+    }
+    await page.getByRole('link', { name: 'Open the QR generator' }).click()
+    await page.locator('.qr-market-photo img').evaluate((img) => img.decode())
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    await page.locator('#url').fill('https://example.com/printed?utm_medium=print')
+    await page.getByRole('button', { name: 'Make the QR code' }).click()
+    await page.getByRole('dialog').waitFor()
+    await page.locator('#qr-preview img').waitFor()
+    const img = new PNG({ width: 90, height: 40 })
+    for (let y = 0; y < 40; y++) {
+      for (let x = 0; x < 90; x++) {
+        img.data.set(x < 44 ? [8, 88, 60, 255] : [244, 190, 18, 255], (y * 90 + x) * 4)
+      }
+    }
+    await page.locator('#qr-image-file').setInputFiles({
+      name: 'sample.png', mimeType: 'image/png', buffer: PNG.sync.write(img),
+    })
+    await page.locator('#qr-placement:enabled').waitFor()
+    const loaded = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/qr')
+    await page.locator('#qr-placement').selectOption('above')
+    assert.equal((await loaded).status(), 200)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'PNG', exact: true }).click(),
+    ])
+    const png = PNG.sync.read(await readFile(await download.path()))
+    const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height)
+    assert.ok(decoded?.data.endsWith('?s=qr'), 'the exported PNG encodes the tracking marker')
+    const scan = await page.request.get(decoded.data, {
+      maxRedirects: 0, headers: { 'User-Agent': 'Mozilla/5.0 Chrome/120 Safari/537.36' },
+    })
+    assert.equal(scan.status(), 302)
+    assert.equal(scan.headers().location, 'https://example.com/printed?utm_medium=print')
+    const [svg] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'SVG', exact: true }).click(),
+    ])
+    assert.match(await readFile(await svg.path(), 'utf8'), /<image href="data:image\//)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.getByRole('link', { name: 'See scans and clicks' }).click()
+    const token = new URL(page.url()).searchParams.get('t')
+    assert.ok(token)
+    const guest = await page.request.get(base + '/api/guest/stats?t=' + encodeURIComponent(token))
+    const stats = await guest.json()
+    assert.equal(stats.channels.qr, 1)
+    await page.locator('#qr').click()
+    const guestQr = page.getByRole('dialog', { name: 'QR code' })
+    await guestQr.locator('#qr-preview img').waitFor()
+    const [guestDownload] = await Promise.all([
+      page.waitForEvent('download'), guestQr.getByRole('button', { name: 'PNG', exact: true }).click(),
+    ])
+    const guestPng = PNG.sync.read(await readFile(await guestDownload.path()))
+    assert.equal(jsQR(new Uint8ClampedArray(guestPng.data), guestPng.width, guestPng.height)?.data, decoded.data)
+    await page.keyboard.press('Escape')
+    assert.equal(await guestQr.isVisible(), false)
+
+    const registered = await page.request.post(base + '/auth/register', {
+      data: { email: 'qr-' + width + '@example.com', password: 'qr-browser-check-only' },
+    })
+    assert.equal(registered.status(), 200)
+    const { user } = await registered.json()
+    const { users } = await import('../store.js')
+    const account = await users.getById(user.id)
+    account.plan = width === 390 ? 'free' : 'pro'
+    const domain = 'cards-' + width + '.example.com'
+    account.domains = [
+      { domain, status: 'active', isDefault: true },
+      { domain: 'still-waiting.example.com', status: 'pending_ssl' },
+    ]
+    await users.update(account)
+    await users.claimDomain(domain, user.id)
+    const existing = await page.request.post(base + '/api/links', {
+      data: { url: 'https://example.com/existing', title: 'Saved example ' + width },
+    })
+    assert.equal(existing.status(), 200)
+    const existingLink = await existing.json()
+    await page.goto(base + '/qr', { waitUntil: 'domcontentloaded' })
+    await page.locator('#qr-link:enabled').waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    await page.locator('#qr-link').selectOption(existingLink.slug)
+    const existingTarget = 'https://' + domain + '/' + existingLink.slug + '?s=qr'
+    await page.locator('#preview-url').filter({ hasText: existingTarget }).waitFor()
+    assert.equal(await page.locator('#qr-domain option').count(), 2, 'pending HTTPS is not a print option')
+
+    await page.getByRole('button', { name: 'Create a new link' }).click()
+    await page.getByLabel('Destination URL').fill('https://example.com/new-card')
+    await page.getByLabel('Link name (optional)').fill('New card')
+    await page.locator('#qr-new-alias').fill('new-card-' + width)
+    await page.getByRole('button', { name: 'Create and save link' }).click()
+    const newQr = 'https://' + domain + '/new-card-' + width + '?s=qr'
+    await page.locator('#preview-url').filter({ hasText: newQr }).waitFor()
+    const [branded] = await Promise.all([
+      page.waitForEvent('download'), page.locator('#selected-png').click(),
+    ])
+    const brandedPng = PNG.sync.read(await readFile(await branded.path()))
+    assert.equal(jsQR(new Uint8ClampedArray(brandedPng.data), brandedPng.width, brandedPng.height)?.data, newQr)
+
+    await page.locator('#qr-domain').selectOption('canonical')
+    await page.locator('#preview-url').filter({ hasText: base + '/new-card-' + width + '?s=qr' }).waitFor()
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.locator('#qr-link:enabled').waitFor()
+    assert.ok(await page.locator('#qr-link option[value="new-card-' + width + '"]').count(), 'link is still saved after reload')
+    const { store } = await import('../store.js')
+    await store.recordClick(existingLink.slug, {
+      device: 'mobile', channel: 'qr', refHost: 'Direct', country: 'US', visitorId: 'theme-preview-mobile',
+    })
+    await store.recordClick(existingLink.slug, {
+      device: 'desktop', channel: 'link', refHost: 'example.com', country: 'US', visitorId: 'theme-preview-desktop',
+    })
+    if (width === 1280) {
+      const style = await page.request.patch(base + '/api/qr/style', {
+        data: {
+          logo: 'data:image/png;base64,' + PNG.sync.write(img).toString('base64'),
+          dark: '#183f8b', caption: 'Scan for a quote',
+        },
+      })
+      assert.equal(style.status(), 200)
+    }
+    await page.goto(base + '/link?slug=' + existingLink.slug, { waitUntil: 'domcontentloaded' })
+    await page.locator('#title').filter({ hasText: existingLink.slug }).waitFor()
+    await page.locator('#qr').click()
+    const detailQr = page.getByRole('dialog', { name: 'QR code' })
+    await detailQr.locator('#qr-preview img').waitFor()
+    const [detailPng] = await Promise.all([
+      page.waitForEvent('download'), detailQr.getByRole('button', { name: 'PNG', exact: true }).click(),
+    ])
+    const detailPixels = PNG.sync.read(await readFile(await detailPng.path()))
+    assert.equal(jsQR(new Uint8ClampedArray(detailPixels.data), detailPixels.width, detailPixels.height)?.data, existingTarget)
+    if (width === 1280) {
+      assert.ok(detailPixels.data.some((red, index) => index % 4 === 0 && red === 24 &&
+        detailPixels.data[index + 1] === 63 && detailPixels.data[index + 2] === 139), 'PNG must keep the saved QR colors')
+      const [detailSvg] = await Promise.all([
+        page.waitForEvent('download'), detailQr.getByRole('button', { name: 'SVG', exact: true }).click(),
+      ])
+      assert.match(await readFile(await detailSvg.path(), 'utf8'), /<image href="data:image\/png;base64,/)
+    }
+    await detailQr.getByRole('link', { name: 'QR editor' }).click()
+    await page.locator('#preview-url').filter({ hasText: existingTarget }).waitFor()
+    assert.equal(await page.locator('#qr-link').inputValue(), existingLink.slug)
+    await page.goto(base + '/links', { waitUntil: 'domcontentloaded' })
+    const rowQr = page.locator('[data-qr="' + existingLink.slug + '"]')
+    await rowQr.click()
+    await page.getByRole('dialog', { name: 'QR code' }).locator('#qr-preview img').waitFor()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    assert.equal(await rowQr.evaluate((el) => el === document.activeElement), true)
+
+    await page.goto(base + '/dashboard', { waitUntil: 'domcontentloaded' })
+    const choice = (theme) => page.getByRole('button', { name: theme, exact: true })
+    await page.waitForFunction(() => document.querySelector('#m-clicks')?.textContent === '2')
+    await choice('Light').waitFor()
+    assert.equal(await choice('Light').getAttribute('aria-pressed'), 'true')
+    const lightColor = await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor)
+    assert.equal(lightColor, 'rgb(248, 247, 241)')
+    const previewDir = process.env.ASHRT_THEME_PREVIEW_DIR
+    if (previewDir && width === 1280) {
+      await page.screenshot({ path: join(previewDir, 'Ashrt-dashboard-light.png'), fullPage: true })
+    }
+    await choice('Dark').click()
+    assert.equal(await choice('Dark').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(23, 25, 29)')
+    const darkColor = async (locator) => locator.evaluate((el) => getComputedStyle(el).color)
+    assert.equal(await darkColor(page.locator('#greeting')), 'rgb(237, 240, 244)')
+    assert.equal(await darkColor(page.locator('#top-links .tl-slug').first()), 'rgb(184, 203, 228)')
+    assert.equal(await page.locator('#m-clicks').textContent(), '2', 'theme changes leave analytics intact')
+    if (previewDir && width === 1280) {
+      await page.screenshot({ path: join(previewDir, 'Ashrt-dashboard-dark.png'), fullPage: true })
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await choice('Dark').waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-app-theme'), 'dark')
+    await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'QR Codes' }).click()
+    await page.locator('#qr-link:enabled').waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-app-theme'), 'dark')
+    assert.equal(await choice('Dark').getAttribute('aria-pressed'), 'true')
+    await choice('Light').click()
+    assert.equal(await page.locator('html').getAttribute('data-app-theme'), 'light')
+    for (const path of ['/analytics', '/campaigns', '/settings', '/developers', '/account']) {
+      await page.goto(base + path, { waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => Boolean(window.ME?.email))
+      assert.equal(await page.locator('html').getAttribute('data-app-theme'), 'light', path)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, path)
+    }
+    await page.goto(base + '/qr', { waitUntil: 'domcontentloaded' })
+    await page.locator('#qr-link:enabled').waitFor()
+    await page.getByRole('button', { name: 'Digital business card' }).click()
+    await page.getByLabel('Display name').fill('Desert Detail')
+    await page.getByLabel('Phone (optional)').fill('+1 520 555 0100')
+    await page.getByLabel('Email (optional)').fill('hello@example.com')
+    await page.getByLabel('Website (optional)').fill('https://example.com/quote')
+    await page.getByLabel('Show a Text button').check()
+    const alias = 'desert-detail-' + width
+    await page.locator('#contact-panel [name="alias"]').fill(alias)
+    await page.getByRole('button', { name: 'Create business card' }).click()
+    await page.locator('#preview-url').filter({ hasText: 'https://' + domain + '/' + alias + '?s=qr' }).waitFor()
+    await page.locator('#qr-domain').selectOption('canonical')
+    await page.locator('#preview-url').filter({ hasText: base + '/' + alias + '?s=qr' }).waitFor()
+    const [contactQr] = await Promise.all([
+      page.waitForEvent('download'), page.locator('#selected-png').click(),
+    ])
+    const contactPng = PNG.sync.read(await readFile(await contactQr.path()))
+    const contactShort = jsQR(new Uint8ClampedArray(contactPng.data), contactPng.width, contactPng.height)?.data
+    assert.equal(contactShort, base + '/' + alias + '?s=qr')
+    const cardContext = await browser.newContext({
+      viewport: { width, height: 850 },
+      // The real scan comes from a phone or browser, not the Playwright
+      // HeadlessChrome user agent (which Ashrt correctly filters as a bot).
+      userAgent: width === 390
+        ? 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile Safari/604.1'
+        : 'Mozilla/5.0 Chrome/120 Safari/537.36',
+    })
+    const cardPage = await cardContext.newPage()
+    await cardPage.goto(contactShort, { waitUntil: 'domcontentloaded' })
+    assert.equal(new URL(cardPage.url()).pathname, '/card/' + alias)
+    await cardPage.getByRole('heading', { name: 'Desert Detail' }).waitFor()
+    assert.equal(await cardPage.evaluate(() => document.documentElement.scrollWidth), width)
+    assert.equal(await cardPage.getByRole('link', { name: 'Call', exact: true }).getAttribute('href'), 'tel:+15205550100')
+    assert.equal(await cardPage.getByRole('link', { name: 'Text', exact: true }).getAttribute('href'), 'sms:+15205550100')
+    const vcfUrl = new URL(await cardPage.getByRole('link', { name: 'Save Contact' }).getAttribute('href'), base)
+    const vcf = await cardPage.request.get(String(vcfUrl))
+    assert.match(vcf.headers()['content-type'], /^text\/vcard/)
+    assert.match(await vcf.text(), /EMAIL;TYPE=WORK,INTERNET:hello@example.com/)
+    await page.getByRole('button', { name: 'Edit contact details' }).click()
+    const contactEmail = page.getByLabel('Email (optional)')
+    assert.equal(await contactEmail.inputValue(), 'hello@example.com')
+    await contactEmail.fill('quotes@example.com')
+    await page.getByRole('button', { name: 'Save contact details' }).click()
+    await page.getByRole('button', { name: 'Edit contact details' }).waitFor()
+    await page.locator('#preview-url').filter({ hasText: contactShort }).waitFor()
+    assert.match(await (await cardPage.request.get(String(vcfUrl))).text(), /quotes@example.com/)
+    const ownerStats = await page.request.get(base + '/api/links/' + alias + '/stats')
+    assert.equal((await ownerStats.json()).channels.qr, 1)
+    await cardContext.close()
+    await page.goto(base, { waitUntil: 'domcontentloaded' })
+    assert.equal(await page.locator('html').getAttribute('data-app-theme'), null, 'dashboard theme does not change the homepage')
+    assert.deepEqual(errors, [])
+    await context.close()
+    console.log(width + 'px: homepage, upload, exports, tracking, saved links, matching QR exports, workspace themes and editable contact cards passed')
+  }
+} finally {
+  await browser?.close()
+  server.closeAllConnections()
+  await new Promise((resolve) => server.close(resolve))
+  await rm(data, { recursive: true, force: true })
+}

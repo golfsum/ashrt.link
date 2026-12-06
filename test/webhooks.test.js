@@ -209,7 +209,11 @@ test('a delivery arrives at a real server, signed over exactly what was sent', a
   }
 })
 
-test('creating a link attempts a delivery and records what happened', async () => {
+test('creating a link attempts a delivery and records what happened', async (t) => {
+  // Simulate a failed receiver without relying on external DNS or network timeouts.
+  const fetchReal = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', (url, options) =>
+    url === 'https://hooks.example.com/records' ? Promise.resolve(new Response(null, { status: 503 })) : fetchReal(url, options))
   const me = await signup()
   const user = await users.getById(me.id)
   user.webhooks = [
@@ -259,7 +263,11 @@ test('a receiver that is down neither fails nor slows the request', async () => 
   assert.ok(Date.now() - started < 3000, 'and the caller does not wait for the receiver')
 })
 
-test('an endpoint that keeps failing is switched off with a reason', async () => {
+test('an endpoint that keeps failing is switched off with a reason', async (t) => {
+  // Simulate a failed receiver without relying on external DNS or network timeouts.
+  const fetchReal = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', (url, options) =>
+    url === 'https://hooks.example.com/bad' ? Promise.resolve(new Response(null, { status: 503 })) : fetchReal(url, options))
   const me = await signup()
   const user = await users.getById(me.id)
   user.webhooks = [

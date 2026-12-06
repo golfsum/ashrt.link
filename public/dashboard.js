@@ -334,14 +334,8 @@ async function createLink(e) {
 }
 
 function openQr() {
-  const short = $('quick-result').dataset.short
-  const slug = $('quick-result').dataset.slug
-  const d = encodeURIComponent(short)
-  $('qr-preview').innerHTML = `<img src="/api/qr?data=${d}&format=svg" alt="QR code for ${escapeHtml(slug)}" />`
-  $('qr-target').textContent = short
-  $('qr-png').href = `/api/qr?data=${d}&format=png&download=1&name=${encodeURIComponent(slug)}`
-  $('qr-svg').href = `/api/qr?data=${d}&format=svg&download=1&name=${encodeURIComponent(slug)}`
-  $('qr-modal').classList.add('show')
+  const { slug, short } = $('quick-result').dataset
+  QrDialog.open({ slug, shortUrl: short })
 }
 
 /* --------------------------------- wire up -------------------------------- */
@@ -362,8 +356,6 @@ $('quick-copy').addEventListener('click', () => {
 })
 
 $('quick-qr').addEventListener('click', openQr)
-$('qr-close').addEventListener('click', () => $('qr-modal').classList.remove('show'))
-$('qr-modal').addEventListener('click', (e) => e.target === $('qr-modal') && $('qr-modal').classList.remove('show'))
 
 $('range').addEventListener('click', (e) => {
   const btn = e.target.closest('button')

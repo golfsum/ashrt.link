@@ -47,7 +47,7 @@
             country, device type, browser, operating system and referring site taken from the request. We do not
             build advertising profiles of visitors.</li>
           <li><b>Visitor identifiers.</b> To tell a repeat visit from a new one we compute a one-way HMAC of the
-            visitor's IP address and user agent, keep only the first 16 characters, and store that. <b>We do not
+            visitor's IP address and user agent, keep only the first 20 characters, and store that. <b>We do not
             store raw IP addresses anywhere.</b> The hash is salted with a secret that is specific to this
             deployment, so it cannot be matched against a precomputed table or compared across services. It is
             not reversible, and we cannot use it to identify anyone.</li>

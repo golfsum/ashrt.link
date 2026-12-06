@@ -2,15 +2,16 @@
 // Each app page sets <body data-page="..."> and includes <aside id="sidebar">.
 
 const NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: '▦', href: '/dashboard' },
-  { id: 'links', label: 'Links', icon: '🔗', href: '/links' },
-  { id: 'analytics', label: 'Analytics', icon: '📈', href: '/analytics' },
-  { id: 'qr', label: 'QR Codes', icon: '▣', href: '/qr' },
-  { id: 'campaigns', label: 'Campaigns', icon: '◎', href: '/campaigns' },
-  { id: 'api', label: 'API', icon: '⌘', href: '/developers' },
-  { id: 'billing', label: 'Billing', icon: '▤', href: '/account' },
-  { id: 'settings', label: 'Settings', icon: '⚙', href: '/settings' },
+  { id: 'dashboard', label: 'Dashboard', icon: '<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 9h14M9 9v7"/>', href: '/dashboard' },
+  { id: 'links', label: 'Links', icon: '<path d="m8 12 4-4m-4.5.5-2 2a3 3 0 0 0 4 4l2-2m1-1 2-2a3 3 0 0 0-4-4l-2 2"/>', href: '/links' },
+  { id: 'analytics', label: 'Analytics', icon: '<path d="M4 4v12h12M7 13v-3m4 3V6m4 7V8"/>', href: '/analytics' },
+  { id: 'qr', label: 'QR Codes', icon: '<path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h3v3h-5z"/>', href: '/qr' },
+  { id: 'campaigns', label: 'Campaigns', icon: '<circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="3"/><path d="M10 10h.01"/>', href: '/campaigns' },
+  { id: 'api', label: 'API', icon: '<path d="m7 5-5 5 5 5m6-10 5 5-5 5m-2-11-2 12"/>', href: '/developers' },
+  { id: 'billing', label: 'Billing', icon: '<rect x="3" y="5" width="14" height="10" rx="2"/><path d="M3 8h14m-11 4h3"/>', href: '/account' },
+  { id: 'settings', label: 'Settings', icon: '<path d="M4 5h12M4 10h12M4 15h12"/><circle cx="8" cy="5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="7" cy="15" r="1.5"/>', href: '/settings' },
 ]
+const icon = (body) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 
 const page = document.body.dataset.page || ''
 const sidebar = document.getElementById('sidebar')
@@ -21,25 +22,43 @@ if (sidebar) {
     const href = n.soon ? '#' : n.href
     const soon = n.soon ? ' data-soon' : ''
     const badge = n.soon ? ' <span class="soon-badge">Soon</span>' : ''
-    return `<a href="${href}"${soon} class="${active.trim()}"><span class="ic">${n.icon}</span> ${n.label}${badge}</a>`
+    return `<a href="${href}"${soon} class="${active.trim()}"${active ? ' aria-current="page"' : ''}><span class="ic">${icon(n.icon)}</span> ${n.label}${badge}</a>`
   }).join('')
 
   sidebar.innerHTML = `
     <a class="brand" href="/">
       <svg viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#14141b" stroke="#2a2a38" />
+        <rect width="32" height="32" rx="8" fill="var(--brand-icon-bg)" />
         <path d="M13 19l6-6M12.5 14.5l-2 2a3.5 3.5 0 0 0 5 5l2-2M19.5 17.5l2-2a3.5 3.5 0 0 0-5-5l-2 2"
-          fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" />
+          fill="none" stroke="var(--brand-icon-ink)" stroke-width="2" stroke-linecap="round" />
       </svg>
       ashrt<span class="dot">.link</span>
     </a>
-    <nav class="side-nav">${navHtml}</nav>
+    <nav class="side-nav" aria-label="Workspace">${navHtml}</nav>
+    <div class="theme-control">
+      <span class="theme-label" id="theme-label">Appearance</span>
+      <div class="theme-options" role="group" aria-labelledby="theme-label">
+        <button type="button" data-theme-choice="light" aria-pressed="false">${icon('<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2M4 4l1.5 1.5m9 9L16 16M4 16l1.5-1.5m9-9L16 4"/>')}Light</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">${icon('<path d="M16.5 12.1A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.6Z"/>')}Dark</button>
+      </div>
+    </div>
     <div class="sidebar-foot">
-      <div class="su"><div id="su-name" class="su-name">—</div><div id="su-plan" class="su-plan">Free</div></div>
-      <a id="logout" href="#" class="su-logout" title="Log out">⏻</a>
+      <div class="su"><div id="su-name" class="su-name">Not available</div><div id="su-plan" class="su-plan">Free</div></div>
+      <a id="logout" href="#" class="su-logout" aria-label="Log out" title="Log out">⏻</a>
     </div>`
 
+  const themeButtons = sidebar.querySelectorAll('[data-theme-choice]')
+  const syncTheme = () => themeButtons.forEach((button) =>
+    button.setAttribute('aria-pressed', String(button.dataset.themeChoice === window.AshrtTheme?.get())))
+  syncTheme()
+  window.addEventListener('ashrt-theme-change', syncTheme)
+
   sidebar.addEventListener('click', (e) => {
+    const choice = e.target.closest('[data-theme-choice]')
+    if (choice) {
+      window.AshrtTheme?.set(choice.dataset.themeChoice)
+      return
+    }
     const soon = e.target.closest('[data-soon]')
     if (soon) {
       e.preventDefault()
@@ -96,8 +115,8 @@ function showVerificationBanner(user) {
   if (!user?.verificationRequired || document.getElementById('verify-email-banner')) return
   const bar = document.createElement('div')
   bar.id = 'verify-email-banner'
-  bar.style.cssText = 'position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#2a2105;border-bottom:1px solid #6b5310;color:#fef3c7;font:600 13px Inter,system-ui,sans-serif;text-align:center'
-  bar.innerHTML = `<span>Verify ${String(user.email || '').replace(/[&<>\"]/g, '')} before creating permanent links or using account features.</span><button id="resend-verification" style="border:1px solid #a9861b;background:#f59e0b;color:#111827;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer">Resend email</button>`
+  bar.className = 'verification-banner'
+  bar.innerHTML = `<span>Verify ${String(user.email || '').replace(/[&<>\"]/g, '')} before creating permanent links or using account features.</span><button id="resend-verification" type="button">Resend email</button>`
   document.body.prepend(bar)
   const btn = document.getElementById('resend-verification')
   btn.onclick = async () => {

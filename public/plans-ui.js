@@ -3,7 +3,7 @@
  *
  * The homepage, the pricing page and the account page all show the same three
  * plans. When each of them had its own copy of the table, two of the three were
- * always out of date — so there is one copy, it reads from /api/plans, and
+ * always out of date, so there is one copy, it reads from /api/plans, and
  * every number on it is the number the server enforces.
  *
  * Nothing here decides what anything costs. It decides how to draw what the

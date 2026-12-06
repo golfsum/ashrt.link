@@ -22,18 +22,27 @@ import { renderSvg, MODULE_STYLES, EYE_STYLES } from '../lib/qr.js'
 
 const { chromium } = pw
 const TEXT = 'https://www.ashrt.link/aB3xY9z?s=qr'
-const browser = await chromium.launch()
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
 const page = await browser.newPage({ viewport: { width: 600, height: 600 } })
 
-// A tiny logo to test the hole.
-const LOGO =
-  'data:image/svg+xml;base64,' +
-  Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#4F46E5"/></svg>').toString('base64')
+const LOGO = await page.evaluate(() => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 40
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#126246'
+  ctx.fillRect(0, 0, 64, 40)
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(12, 9, 18, 22)
+  return canvas.toDataURL('image/png')
+})
 
 const cases = []
 for (const style of MODULE_STYLES) for (const eyeStyle of EYE_STYLES) cases.push({ style, eyeStyle })
 cases.push({ style: 'dots', eyeStyle: 'circle', logo: LOGO, label: 'dots+circle+logo' })
 cases.push({ style: 'rounded', eyeStyle: 'rounded', logo: LOGO, caption: 'Scan me', frame: true, label: 'everything on' })
+cases.push({ logo: LOGO, placement: 'above', label: 'full image above QR' })
+cases.push({ logo: LOGO, placement: 'center', label: 'image inside QR' })
 cases.push({ style: 'square', eyeStyle: 'square', dark: '1D4ED8', light: 'FEF3C7', label: 'coloured' })
 
 let failed = 0

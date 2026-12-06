@@ -310,7 +310,7 @@ async function loadLists() {
     '<option value="">All links</option>' +
     [...links]
       .sort((a, b) => (b.clicks || 0) - (a.clicks || 0))
-      .map((l) => `<option value="${escapeHtml(l.slug)}">/${escapeHtml(l.slug)} — ${escapeHtml(l.title || String(l.url).replace(/^https?:\/\//, '').slice(0, 40))}</option>`)
+      .map((l) => `<option value="${escapeHtml(l.slug)}">/${escapeHtml(l.slug)} · ${escapeHtml(l.title || String(l.url).replace(/^https?:\/\//, '').slice(0, 40))}</option>`)
       .join('')
 
   $('campaign').innerHTML =

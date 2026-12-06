@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
     <title>Dashboard · ashrt.link</title>
   </head>
@@ -19,8 +20,9 @@
         <div class="main-inner">
           <header class="topbar topbar-tight">
             <div>
+              <p class="workspace-kicker">LINK WORKSPACE</p>
               <h1 id="greeting">Welcome</h1>
-              <p class="sub" id="subtitle">Track every click and understand where your traffic comes from.</p>
+              <p class="sub" id="subtitle">Create links and see how people find them.</p>
             </div>
           </header>
 
@@ -161,13 +163,15 @@
     </div>
 
     <div id="qr-modal" class="modal-backdrop">
-      <div class="modal">
-        <h3>QR code</h3>
+      <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+        <h3 id="qr-dialog-title">QR code</h3>
         <div id="qr-preview" class="qr-preview"></div>
         <div id="qr-target" class="qr-target mono"></div>
+        <p id="qr-dialog-status" class="qr-upload-status" role="status"></p>
         <div class="modal-actions">
-          <a id="qr-png" class="btn btn-ghost" href="#" download>PNG</a>
-          <a id="qr-svg" class="btn btn-ghost" href="#" download>SVG</a>
+          <button id="qr-png" class="btn btn-ghost" type="button">PNG</button>
+          <button id="qr-svg" class="btn btn-ghost" type="button">SVG</button>
+          <a id="qr-editor-link" class="btn btn-ghost" href="/qr">QR editor</a>
           <button id="qr-close" class="btn">Close</button>
         </div>
       </div>
@@ -175,6 +179,8 @@
 
     <script src="/shell.js"></script>
     <script src="/charts.js"></script>
+    <script src="/qr-image.js"></script>
+    <script src="/qr-dialog.js"></script>
     <script src="/dashboard.js"></script>
     <script src="/events.js"></script>
   </body>

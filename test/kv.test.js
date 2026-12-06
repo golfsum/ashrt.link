@@ -147,3 +147,21 @@ test('admin paging reads newest first without loading every link', async () => {
   assert.ok(total >= 2)
   assert.ok(links[0].createdAt >= links[1].createdAt, 'newest first')
 })
+
+test('concurrent clicks, QR scans and bots preserve the totals and dimensions', async () => {
+  const slug = 'kv-burst'
+  await store.add({ slug, url: 'https://example.com/burst', owner: 'u_burst' })
+  const snapshot = await store.get(slug)
+  await Promise.all(Array.from({ length: 16 }, (_, i) =>
+    store.recordClick(slug, i % 4 === 0
+      ? { isBot: true, botName: 'Slack' }
+      : { channel: i % 2 ? 'qr' : 'link', country: 'US', visitorId: i % 2 ? 'v1' : 'v2' },
+    snapshot)))
+  const summary = await store.linkSummary(slug)
+  assert.equal(summary.clicks, 12)
+  assert.equal(summary.botClicks, 4)
+  assert.equal(summary.visitors, 2)
+  assert.deepEqual(summary.channels, { qr: 8, link: 4 })
+  assert.deepEqual(summary.countries, { US: 12 })
+  assert.equal(kv.db.get('ashrt:clicks:owner').get('u_burst'), '12')
+})

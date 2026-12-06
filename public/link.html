@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
     <title>Link analytics · ashrt.link</title>
   </head>
@@ -18,8 +19,8 @@
           <a href="/links" class="back-link">← Back to links</a>
           <header class="topbar">
             <div>
-              <h1 id="title" class="mono">/—</h1>
-              <p class="sub"><a id="dest" href="#" target="_blank" rel="noreferrer" class="dest-link">—</a></p>
+              <h1 id="title" class="mono">Loading…</h1>
+              <p class="sub"><a id="dest" href="#" target="_blank" rel="noreferrer" class="dest-link">Not available</a></p>
             </div>
             <div class="actions">
               <button id="copy" class="btn btn-ghost">Copy</button>
@@ -30,8 +31,8 @@
           <section class="cards">
             <div class="card metric"><div class="label">Clicks</div><div id="m-clicks" class="value">0</div></div>
             <div class="card metric"><div class="label">Unique Visitors</div><div id="m-visitors" class="value">0</div></div>
-            <div class="card metric"><div class="label">Top Country</div><div id="m-country" class="value">—</div></div>
-            <div class="card metric"><div class="label">Top Device</div><div id="m-device" class="value">—</div></div>
+            <div class="card metric"><div class="label">Top Country</div><div id="m-country" class="value">Not available</div></div>
+            <div class="card metric"><div class="label">Top Device</div><div id="m-device" class="value">Not available</div></div>
           </section>
 
           <section class="panel-card">
@@ -56,13 +57,14 @@
     </div>
 
     <div id="qr-modal" class="modal-backdrop">
-      <div class="modal">
-        <h3>QR code</h3>
+      <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+        <h3 id="qr-dialog-title">QR code</h3>
         <div id="qr-preview" class="qr-preview"></div>
         <div id="qr-target" class="qr-target mono"></div>
         <div class="modal-actions qr-actions">
-          <a id="qr-png" class="btn btn-ghost" href="#">PNG</a>
-          <a id="qr-svg" class="btn btn-ghost" href="#">SVG</a>
+          <button id="qr-png" class="btn btn-ghost" type="button">PNG</button>
+          <button id="qr-svg" class="btn btn-ghost" type="button">SVG</button>
+          <a id="qr-editor-link" class="btn btn-ghost" href="/qr">QR editor</a>
           <button id="qr-close" class="btn">Done</button>
         </div>
       </div>
@@ -70,6 +72,8 @@
 
     <script src="/shell.js"></script>
     <script src="/charts.js"></script>
+    <script src="/qr-image.js"></script>
+    <script src="/qr-dialog.js"></script>
     <script src="/link.js"></script>
   </body>
 </html>

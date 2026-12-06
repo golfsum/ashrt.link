@@ -33,8 +33,8 @@ function render() {
   $('m-clicks').textContent = data.clicks.toLocaleString()
   $('m-visitors').textContent = data.visitors.toLocaleString()
   const tc = topKey(data.countries)
-  $('m-country').textContent = tc ? `${Charts.flag(tc)} ${Charts.countryName(tc)}` : '—'
-  $('m-device').textContent = cap(topKey(data.devices)) || '—'
+  $('m-country').textContent = tc ? `${Charts.flag(tc)} ${Charts.countryName(tc)}` : 'Not available'
+  $('m-device').textContent = cap(topKey(data.devices)) || 'Not available'
   renderChart()
   Charts.barList($('referrers'), topEntries(data.referrers, 6))
   Charts.donut(
@@ -45,12 +45,7 @@ function render() {
 }
 
 function openQr() {
-  const d = encodeURIComponent(data.shortUrl)
-  $('qr-preview').innerHTML = `<img src="/api/qr?data=${d}&format=svg" alt="QR" />`
-  $('qr-target').textContent = data.shortUrl
-  $('qr-png').href = `/api/qr?data=${d}&format=png&download=1&name=${encodeURIComponent(data.slug)}`
-  $('qr-svg').href = `/api/qr?data=${d}&format=svg&download=1&name=${encodeURIComponent(data.slug)}`
-  $('qr-modal').classList.add('show')
+  QrDialog.open(data)
 }
 
 $('range').addEventListener('click', (e) => {
@@ -66,8 +61,6 @@ $('copy').addEventListener('click', () => {
   setTimeout(() => ($('copy').textContent = 'Copy'), 1000)
 })
 $('qr').addEventListener('click', openQr)
-$('qr-close').addEventListener('click', () => $('qr-modal').classList.remove('show'))
-$('qr-modal').addEventListener('click', (e) => e.target === $('qr-modal') && $('qr-modal').classList.remove('show'))
 
 ;(async () => {
   const user = await window.shellReady

@@ -37,7 +37,7 @@ function accountCard(a) {
   }
   if (a.missing.length) {
     problems.push(
-      `${num(a.missing.length)} link${a.missing.length === 1 ? '' : 's'} the index never learned about — ${
+      `${num(a.missing.length)} link${a.missing.length === 1 ? '' : 's'} the index never learned about. Right now, ${
         a.missing.length === 1 ? 'it redirects but is' : 'they redirect but are'
       } missing from the dashboard`,
     )

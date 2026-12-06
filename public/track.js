@@ -53,7 +53,7 @@ function render() {
   $('m-bots').textContent = (data.botClicks || 0).toLocaleString()
 
   const topCountry = topEntries(data.countries, 1)[0]?.label
-  $('m-country').textContent = topCountry ? `${Charts.flag(topCountry)} ${Charts.countryName(topCountry)}` : '—'
+  $('m-country').textContent = topCountry ? `${Charts.flag(topCountry)} ${Charts.countryName(topCountry)}` : 'Not available'
 
   if (data.expiresAt) {
     $('expires').textContent = daysUntil(data.expiresAt)
@@ -93,13 +93,8 @@ $('copy').addEventListener('click', () => {
 })
 
 $('qr').addEventListener('click', () => {
-  const d = encodeURIComponent(data.shortUrl)
-  $('qr-preview').innerHTML = `<img src="/api/qr?data=${d}&format=svg" alt="QR code" />`
-  $('qr-target').textContent = data.shortUrl
-  $('qr-modal').classList.add('show')
+  if (data) QrDialog.open({ shortUrl: data.shortUrl })
 })
-$('qr-close').addEventListener('click', () => $('qr-modal').classList.remove('show'))
-$('qr-modal').addEventListener('click', (e) => e.target === $('qr-modal') && $('qr-modal').classList.remove('show'))
 
 ;(async () => {
   if (!token) {
