@@ -2779,3 +2779,5 @@ body[data-page="business-cards"][data-card-mode="contact"] #card-qr-panel { disp
 }
 .card-drop-before::before { top: -4px; }
 .card-drop-after::after { bottom: -4px; }
+
+#print-card-back-preview { margin-top: 14px; }

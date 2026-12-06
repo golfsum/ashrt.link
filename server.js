@@ -2523,7 +2523,7 @@ async function serveQr(req, res) {
   }
 
   // Print cards keep the full quiet zone, opaque white and dark square modules.
-  const printCard = req.query.print_card === '1' && !withArtwork
+  const printCard = req.query.print_card === '1'
   const style = printCard ? { ...QR_DEFAULTS } : qrStyleFor(req.user)
 
   // Per-request overrides, so the editor can preview a style before it is
@@ -2547,8 +2547,8 @@ async function serveQr(req, res) {
     // One-off uploads are never written to the account or link. Paid controls
     // and saved account styles still have their existing entitlement checks.
     style.logo = artwork
-    style.placement = placement
-    if (placement === 'above') style.light = '#FFFFFF'
+    style.placement = printCard ? 'center' : placement
+    if (style.placement === 'above') style.light = '#FFFFFF'
   }
 
   const name = String(req.query.name || 'qr').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 60) || 'qr'

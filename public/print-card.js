@@ -50,6 +50,12 @@ function paint(canvas, data, code, logo) {
   const reverse = data.layout === 'qr-left'
   const x = reverse ? 461 : 100
   const qrX = reverse ? 102 : 745
+  const panel = shade(data.panelColor)
+  if (data.template === 'split') {
+    ctx.fillStyle = panel
+    if (reverse) ctx.fillRect(0, 0, 431, HEIGHT)
+    else ctx.fillRect(685, 0, WIDTH - 685, HEIGHT)
+  }
   if (logo) {
     const scale = Math.min(244 / logo.naturalWidth, 122 / logo.naturalHeight)
     const w = logo.naturalWidth * scale
@@ -70,24 +76,48 @@ function paint(canvas, data, code, logo) {
   if (data.caption) {
     ctx.font = '600 32px system-ui, sans-serif'
     ctx.textAlign = 'center'
+    ctx.fillStyle = ink(data.template === 'split' ? panel : shade(data.background))
     ctx.fillText('Scan to connect', qrX + 139.5, 516)
     ctx.textAlign = 'start'
   }
-  const width = reverse ? 565 : 580
+  ctx.fillStyle = ink(shade(data.background))
+  const width = data.template === 'split' ? (reverse ? 563 : 545) : (reverse ? 565 : 580)
   return [
     textBlock(ctx, {value:data.name || 'Your name',x,y:logo ? 315 : 226,width,size:69,min:42,maxLines:2,weight:700,lineHeight:63}),
     textBlock(ctx, {value:data.description,x,y:logo ? 433 : 373,width,size:40,min:34,maxLines:2,weight:400,lineHeight:43}),
-    textBlock(ctx, {value:data.phone,x,y:548,width,size:42,min:34,maxLines:1,weight:650,lineHeight:43}),
+    textBlock(ctx, {value:data.phone,x,y:data.website ? 535 : 548,width,size:40,min:31,maxLines:1,weight:650,lineHeight:43}),
+    textBlock(ctx, {value:data.website,x,y:data.phone ? 581 : 548,width,size:39,min:29,maxLines:1,weight:650,lineHeight:43}),
   ].every(Boolean)
 }
 
-/** Full bleed 270 × 162 pt, with a 252 × 144 pt trim box. RGB artwork at 300 ppi. */
-export async function makePrintPdf(pixels) {
+function paintBack(canvas, data) {
+  canvas.width = WIDTH
+  canvas.height = HEIGHT
+  const ctx = canvas.getContext('2d', { alpha: false })
+  ctx.fillStyle = shade(data.panelColor)
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
+  ctx.fillStyle = ink(shade(data.panelColor))
+  const title = data.backTitle || data.name || 'Your name'
+  const head = textBlock(ctx, {value:title,x:100,y:170,width:920,size:63,min:45,maxLines:2,weight:700,lineHeight:65})
+  if (data.backText) {
+    ctx.globalAlpha = .55
+    ctx.fillRect(100, 266, 920, 2)
+    ctx.globalAlpha = 1
+  }
+  return textBlock(ctx, {value:data.backText,x:100,y:328,width:920,size:39,min:32,maxLines:6,weight:400,lineHeight:45}) && head
+}
+
+async function compressPrintPixels(pixels) {
   const rgb = new Uint8Array(WIDTH * HEIGHT * 3)
   for (let i = 0, j = 0; i < pixels.length; i += 4) {
     rgb[j++] = pixels[i]; rgb[j++] = pixels[i + 1]; rgb[j++] = pixels[i + 2]
   }
-  const compressed = new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())
+  return new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())
+}
+
+/** Full bleed 270 × 162 pt, with a 252 × 144 pt trim box. RGB artwork at 300 ppi. */
+export async function makePrintPdf(pixels, backPixels) {
+  const images = await Promise.all((backPixels ? [pixels, backPixels] : [pixels]).map(compressPrintPixels))
   const enc = new TextEncoder(), parts = []
   let length = 0
   const add = item => { const part = typeof item === 'string' ? enc.encode(item) : item; parts.push(part); length += part.length }
@@ -98,15 +128,18 @@ export async function makePrintPdf(pixels) {
     add(n+' 0 obj\n'); chunks.forEach(add); add('\nendobj\n')
   }
   object(1, '<< /Type /Catalog /Pages 2 0 R >>')
-  object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
-  object(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 270 162] /BleedBox [0 0 270 162] /TrimBox [9 9 261 153] /Resources << /XObject << /Art 4 0 R >> >> /Contents 5 0 R >>')
-  object(4, '<< /Type /XObject /Subtype /Image /Width '+WIDTH+' /Height '+HEIGHT+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length '+compressed.length+' >>\nstream\n', compressed, '\nendstream')
-  const ops = 'q\n270 0 0 162 0 0 cm\n/Art Do\nQ\n'
-  object(5, '<< /Length '+ops.length+' >>\nstream\n'+ops+'endstream')
+  object(2, '<< /Type /Pages /Kids ['+images.map((_, i) => (3+i*3)+' 0 R').join(' ')+'] /Count '+images.length+' >>')
+  images.forEach((compressed, i) => {
+    const page = 3 + i * 3, image = page + 1, stream = page + 2
+    object(page, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 270 162] /BleedBox [0 0 270 162] /TrimBox [9 9 261 153] /Resources << /XObject << /Art '+image+' 0 R >> >> /Contents '+stream+' 0 R >>')
+    object(image, '<< /Type /XObject /Subtype /Image /Width '+WIDTH+' /Height '+HEIGHT+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length '+compressed.length+' >>\nstream\n', compressed, '\nendstream')
+    const ops = 'q\n270 0 0 162 0 0 cm\n/Art Do\nQ\n'
+    object(stream, '<< /Length '+ops.length+' >>\nstream\n'+ops+'endstream')
+  })
   const xref = length
-  add('xref\n0 6\n0000000000 65535 f \n')
+  add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n')
   for (const n of offsets.slice(1)) add(String(n).padStart(10,'0')+' 00000 n \n')
-  add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n')
+  add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n')
   return new Blob(parts, {type:'application/pdf'})
 }
 
@@ -117,10 +150,14 @@ async function loadImage(src) {
   return image
 }
 
-async function getQr(slug, domain, download = false) {
-  const params = new URLSearchParams({slug, domain, size: '558', format: 'png', print_card: '1'})
+async function getQr(slug, domain, artwork, download = false) {
+  const params = new URLSearchParams({slug, domain, size: '558', format: artwork ? 'svg' : 'png', print_card: '1'})
   if (download) params.set('download', '1')
-  const res = await fetch('/api/qr?' + params)
+  const request = artwork ? {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ artwork, placement: 'center' }),
+  } : undefined
+  const res = await fetch('/api/qr?' + params, request)
   if (!res.ok) throw new Error(await window.QrImage.responseError(res))
   const target = res.headers.get('X-Qr-Target')
   const url = URL.createObjectURL(await res.blob())
@@ -130,20 +167,29 @@ async function getQr(slug, domain, download = false) {
 export function mountPrintCard(root, userId) {
   const button = document.getElementById('print-card-open')
   const form = root.querySelector('form')
-  const canvas = root.querySelector('canvas')
+  const canvas = root.querySelector('#print-card-front')
+  const backCanvas = root.querySelector('#print-card-back')
+  const backPreview = root.querySelector('#print-card-back-preview')
+  const backFields = root.querySelector('#print-back-fields')
+  const panelPicker = root.querySelector('#print-panel-color')
   const note = root.querySelector('[role=status]')
   const target = root.querySelector('[data-target]')
   const download = form.querySelector('button[type=submit]')
-  let selection, domain, draft, logo, code, readId = 0, uploadId = 0, busy = false, uploading = false, fits = false, key
+  let selection, domain, draft, logo, logoArtwork, code, codeArtwork, readId = 0, uploadId = 0, busy = false, uploading = false, fits = false, key
   const local = () => { try { localStorage.setItem(key, JSON.stringify(draft)) } catch {} }
   const available = link => Boolean(link?.contactCard && ['active', 'scheduled'].includes(link.status))
   function render() {
     if (!draft || root.hidden) return
-    fits = paint(canvas, draft, code, logo)
-    download.disabled = busy || uploading || !code || !draft.name || !fits
+    const frontFits = paint(canvas, draft, code, draft.hideLogo ? null : logo)
+    const backFits = !draft.twoSided || paintBack(backCanvas, draft)
+    fits = frontFits && backFits
+    backPreview.hidden = backFields.hidden = !draft.twoSided
+    panelPicker.hidden = draft.template !== 'split' && !draft.twoSided
+    download.disabled = busy || uploading || !code || !draft.name || !fits || (draft.qrLogo && (!logoArtwork || codeArtwork !== logoArtwork))
     form.elements.resetLogo.disabled = uploading || draft.logo === 'default'
     if (!fits) note.textContent = 'Shorten the text to fit inside the print margins.'
-    else if (note.textContent.startsWith('Shorten the text')) note.textContent = ''
+    else if (draft.qrLogo && !uploading && !logoArtwork && !note.textContent.startsWith('Could not')) note.textContent = 'Upload a logo or turn off the QR logo option before downloading.'
+    else if (note.textContent.startsWith('Shorten the text') || note.textContent.startsWith('Upload a logo')) note.textContent = ''
   }
   function loadDraft(link) {
     const c = link.contactCard
@@ -152,43 +198,63 @@ export function mountPrintCard(root, userId) {
     try { saved = JSON.parse(localStorage.getItem(key)) || {} } catch {}
     draft = {
       name: clean(saved.name ?? c.name, 64), description: clean(saved.description ?? (c.title || c.design?.bio), 78),
-      phone: clean(saved.phone ?? c.phone, 42), background: shade(saved.background),
+      phone: clean(saved.phone ?? c.phone, 42), website: clean(saved.website ?? c.website, 54), background: shade(saved.background),
+      template: saved.template === 'split' ? 'split' : 'classic',
+      panelColor: shade(saved.panelColor || '#103d31'), twoSided: saved.twoSided === true,
+      backTitle: clean(saved.backTitle, 60), backText: clean(saved.backText, 300),
+      qrLogo: saved.qrLogo === true, hideLogo: saved.hideLogo === true || saved.logo === 'none',
       layout: saved.layout === 'qr-left' ? 'qr-left' : 'qr-right', caption: saved.caption !== false,
       logo: typeof saved.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(saved.logo) && saved.logo.length <= 49152
-        ? saved.logo : saved.logo === 'none' ? 'none' : 'default',
+        ? saved.logo : 'default',
     }
-    for (const name of ['name','description','phone','background','layout']) form.elements[name].value = draft[name]
+    for (const name of ['name','description','phone','website','background','layout','template','panelColor','backTitle','backText']) form.elements[name].value = draft[name]
     form.elements.caption.checked = draft.caption
-    form.elements.hideLogo.checked = draft.logo === 'none'
+    form.elements.hideLogo.checked = draft.hideLogo
+    form.elements.qrLogo.checked = draft.qrLogo
+    form.elements.twoSided.checked = draft.twoSided
     form.elements.logoFile.value = ''
   }
   async function loadLogo() {
     const id = ++uploadId
-    const source = draft.logo === 'default' ? (selection.contactCard.hasLogo ? '/card/' + encodeURIComponent(selection.slug) + '/logo' : '') : draft.logo === 'none' ? '' : draft.logo
-    logo = null
+    const source = draft.logo === 'default' ? (selection.contactCard.hasLogo ? '/card/' + encodeURIComponent(selection.slug) + '/logo' : '') : draft.logo
+    logo = logoArtwork = null
     uploading = Boolean(source)
     render()
     try {
       if (source) {
-        const next = await loadImage(source)
-        if (id === uploadId) logo = next
+        const [image, artwork] = await Promise.all([
+          loadImage(source),
+          draft.logo !== 'default' ? source : (async () => {
+            const res = await fetch(source, { cache: 'no-store' })
+            if (!res.ok) throw new Error('Logo not found')
+            return window.QrImage.prepare(await res.blob())
+          })(),
+        ])
+        if (id === uploadId) { logo = image; logoArtwork = artwork }
       }
     } catch {
       if (id === uploadId) note.textContent = 'Could not load the logo. Try uploading it again.'
     } finally {
-      if (id === uploadId) { uploading = false; render() }
+      if (id === uploadId) {
+        uploading = false
+        if (draft.qrLogo) void loadQr()
+        render()
+      }
     }
   }
   async function loadQr() {
     const id = ++readId
+    const artwork = draft.qrLogo ? logoArtwork : null
     code = null
+    codeArtwork = null
     target.textContent = ''
     note.textContent = 'Preparing the print QR code…'
     render()
     try {
-      const next = await getQr(selection.slug, domain)
+      const next = await getQr(selection.slug, domain, artwork)
       if (readId !== id) return
       code = next.image
+      codeArtwork = artwork
       target.textContent = next.target ? 'QR destination: ' + next.target : ''
       note.textContent = ''
     } catch (error) {
@@ -201,6 +267,7 @@ export function mountPrintCard(root, userId) {
     root.hidden = true
     button.setAttribute('aria-expanded','false')
     readId++; uploadId++
+    code = codeArtwork = null
     uploading = false
   }
   button.onclick = () => {
@@ -209,25 +276,32 @@ export function mountPrintCard(root, userId) {
       button.setAttribute('aria-expanded','true')
       loadDraft(selection)
       void loadLogo()
-      void loadQr()
+      if (!draft.qrLogo) void loadQr()
       root.querySelector('h2').focus()
     } else close()
   }
   form.oninput = event => {
     if (!draft || event.target === form.elements.logoFile) return
-    for (const [name, limit] of [['name',64],['description',78],['phone',42]]) draft[name] = clean(form.elements[name].value, limit)
+    for (const [name, limit] of [['name',64],['description',78],['phone',42],['website',54],['backTitle',60],['backText',300]]) {
+      draft[name] = clean(form.elements[name].value, limit)
+    }
     draft.background = shade(form.elements.background.value)
+    draft.panelColor = shade(form.elements.panelColor.value)
     draft.layout = form.elements.layout.value
+    draft.template = form.elements.template.value
     draft.caption = form.elements.caption.checked
-    if (event.target === form.elements.hideLogo) {
-      draft.logo = form.elements.hideLogo.checked ? 'none' : 'default'
-      void loadLogo()
+    draft.hideLogo = form.elements.hideLogo.checked
+    draft.twoSided = form.elements.twoSided.checked
+    if (draft.qrLogo !== form.elements.qrLogo.checked) {
+      draft.qrLogo = form.elements.qrLogo.checked
+      void loadQr()
     }
     local()
     render()
   }
   form.elements.resetLogo.onclick = () => {
     draft.logo = 'default'
+    draft.hideLogo = false
     form.elements.hideLogo.checked = false
     local()
     void loadLogo()
@@ -243,6 +317,7 @@ export function mountPrintCard(root, userId) {
       const prepared = await window.QrImage.prepare(file)
       if (id !== uploadId) return
       draft.logo = prepared
+      draft.hideLogo = false
       form.elements.hideLogo.checked = false
       local()
       void loadLogo()
@@ -257,13 +332,15 @@ export function mountPrintCard(root, userId) {
     if (download.disabled || !available(selection)) return
     const slug = selection.slug
     const pickedDomain = domain
+    const artwork = codeArtwork
+    const backSnapshot = draft.twoSided ? backCanvas.getContext('2d').getImageData(0, 0, WIDTH, HEIGHT).data : null
     const snapshot = canvas.getContext('2d').getImageData(0, 0, WIDTH, HEIGHT).data
     busy = true
     render()
     note.textContent = 'Building the print PDF…'
     try {
-      const pdf = await makePrintPdf(snapshot)
-      await getQr(slug, pickedDomain, true)
+      const pdf = await makePrintPdf(snapshot, backSnapshot)
+      await getQr(slug, pickedDomain, artwork, true)
       window.QrImage.download(pdf, slug + '-business-card.pdf')
       note.textContent = 'PDF downloaded. Ask your printer for a proof before ordering.'
     } catch (error) {

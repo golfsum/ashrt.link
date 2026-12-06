@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="/theme.js"></script>
-    <link rel="stylesheet" href="/styles.css?v=4" />
+    <link rel="stylesheet" href="/styles.css?v=5" />
     <title>QR Codes · ashrt.link</title>
   </head>
   <body data-page="qr">
@@ -137,7 +137,7 @@
           <section id="print-card-maker" class="panel-card qr-picker print-card-maker" aria-labelledby="print-card-heading" hidden>
             <div>
               <h2 id="print-card-heading" tabindex="-1">Printable business card maker</h2>
-              <p class="panel-sub">Design the front of a standard US card. The QR opens your saved digital business card. Printed text and artwork do not change when you edit your digital page.</p>
+              <p class="panel-sub">Design a standard US card with an optional printed back. The QR opens your saved digital business card. Printed text and artwork do not change when you edit your digital page.</p>
             </div>
             <div class="print-card-layout">
               <form class="qr-new-form">
@@ -145,28 +145,44 @@
                   <label>Printed name or business<input name="name" maxlength="64" required /></label>
                   <label>Phone on the card (optional)<input name="phone" type="tel" maxlength="42" /></label>
                 </div>
+                <div class="contact-control"><label for="print-card-template">Card template</label><select name="template" id="print-card-template"><option value="classic">Classic</option><option value="split">Split panel</option></select></div>
                 <label>Short description (optional)<input name="description" maxlength="78" placeholder="Mobile car detailing in Tucson" /></label>
+                <label>Website printed on the card (optional)<input name="website" maxlength="54" placeholder="https://yourbusiness.com" /></label>
                 <div class="qr-field-grid">
                   <label for="print-card-background">Card color<input id="print-card-background" name="background" type="color" value="#fffdf6" /></label>
                   <div class="contact-control"><label for="print-card-layout">QR placement</label><select id="print-card-layout" name="layout"><option value="qr-right">Right</option><option value="qr-left">Left</option></select></div>
                 </div>
+                <label id="print-panel-color">QR panel and back color<input name="panelColor" type="color" value="#103d31" /></label>
                 <label>Upload a different logo (optional)<input name="logoFile" type="file" accept="image/png,image/jpeg,image/webp" /></label>
                 <div class="print-maker-options">
-                  <label class="contact-checkbox"><input name="hideLogo" type="checkbox" /> Hide logo</label>
+                  <label class="contact-checkbox"><input name="hideLogo" type="checkbox" /> Hide standalone logo</label>
                   <button name="resetLogo" class="btn btn-ghost btn-sm" type="button">Use contact-page logo</button>
+                  <label class="contact-checkbox"><input name="qrLogo" type="checkbox" /> Put the logo inside the QR code</label>
                   <label class="contact-checkbox"><input name="caption" type="checkbox" checked /> Show “Scan to connect”</label>
                 </div>
+                <label class="contact-checkbox"><input name="twoSided" type="checkbox" /> Add a back</label>
+                <fieldset id="print-back-fields" class="contact-appearance" hidden>
+                  <legend>Back of card</legend>
+                  <label>Back headline (optional)<input name="backTitle" maxlength="60" placeholder="Print once. Update anytime." /></label>
+                  <label>Back description (optional)<textarea name="backText" maxlength="300" rows="3" placeholder="Tell people what you offer."></textarea></label>
+                </fieldset>
                 <button class="btn btn-sm" type="submit" disabled>Download print PDF</button>
                 <p class="panel-sub" role="status"></p>
                 <p class="panel-sub">Design changes stay in this browser. Each PDF uses one QR download from your plan allowance.</p>
               </form>
               <div class="print-card-preview">
-                <h3>Print preview</h3>
+                <h3>Print preview · Front</h3>
                 <div class="print-card-art">
-                  <canvas width="1125" height="675" aria-label="Preview of the printable business card">Printable card preview</canvas>
+                  <canvas id="print-card-front" width="1125" height="675" role="img" aria-label="Front of the printable business card">Front preview</canvas>
+                </div>
+                <div id="print-card-back-preview" hidden>
+                  <h3>Back</h3>
+                  <div class="print-card-art">
+                    <canvas id="print-card-back" width="1125" height="675" role="img" aria-label="Back of the printable business card">Back preview</canvas>
+                  </div>
                 </div>
                 <p class="panel-sub">The dashed line shows the cut edge. It won’t appear in your file.</p>
-                <p class="panel-sub">3.5 × 2 inches finished, with ⅛-inch bleed on each side. Single-sided, 300 ppi RGB PDF. Check your printer’s upload requirements and scan the proof before ordering.</p>
+                <p class="panel-sub">3.5 × 2 inches finished, with ⅛-inch bleed on each side. 300 ppi RGB PDF. The back is page two when enabled. Check your printer’s upload requirements and scan the proof before ordering.</p>
                 <p class="panel-sub mono print-card-target" data-target></p>
               </div>
             </div>
@@ -266,6 +282,6 @@
 
     <script src="/shell.js?v=3"></script>
     <script src="/qr-image.js"></script>
-    <script type="module" src="/qr.js?v=4"></script>
+    <script type="module" src="/qr.js?v=5"></script>
   </body>
 </html>

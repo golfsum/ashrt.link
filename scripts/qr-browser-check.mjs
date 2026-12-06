@@ -410,6 +410,16 @@ try {
     const pdfButton = printMaker.getByRole('button', { name: 'Download print PDF' })
     await printMaker.getByLabel('Printed name or business').fill('Desert Detail Tucson')
     await printMaker.getByLabel('Short description (optional)').fill('Mobile car detailing')
+    await printMaker.getByLabel('Card template').selectOption('split')
+    await printMaker.getByLabel('QR panel and back color').fill('#103d31')
+    await printMaker.getByLabel('Website printed on the card (optional)').fill('https://example.com')
+    await printMaker.getByLabel('Add a back').check()
+    await printMaker.getByLabel('Back headline (optional)').fill('Print once. Update anytime.')
+    await printMaker.getByLabel('Back description (optional)').fill('Mobile car detailing in Tucson. Scan to save our contact details.')
+    await printMaker.getByRole('img', { name: 'Back of the printable business card' }).waitFor()
+    await printMaker.getByLabel('Put the logo inside the QR code').check()
+    await printMaker.getByText('Upload a logo or turn off the QR logo option before downloading.').waitFor()
+    assert.equal(await pdfButton.isEnabled(), false)
     await printMaker.locator('input[type=file]').setInputFiles({
       name: 'print-logo.png', mimeType: 'image/png', buffer: PNG.sync.write(img),
     })
@@ -430,6 +440,14 @@ try {
       rgba.set([pdfRgb[i], pdfRgb[i+1], pdfRgb[i+2], 255], j)
     }
     assert.equal(jsQR(rgba, 1125, 675)?.data, contactShort, 'the QR in the print PDF is scannable and carries the scan marker')
+    assert.match(pdf.toString('latin1'), /\/Count 2 >>/, 'the optional back is a second page')
+    assert.deepEqual([...pdfRgb.subarray(0,3)], [16,61,49], 'the QR panel uses the selected color')
+    let logoPixels = 0
+    for (let y=300; y<350; y++) for (let x=215; x<265; x++) {
+      const j=(y*1125+x)*4
+      if (rgba[j]>190 && rgba[j+1]>130 && rgba[j+2]<100) logoPixels++
+    }
+    assert.ok(logoPixels>60, 'the uploaded logo really is inside the exported QR')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     await page.getByRole('button', { name: 'Design a printable business card' }).click()
     await page.getByRole('button', { name: 'Design a printable business card' }).click()
@@ -498,6 +516,11 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     await page.getByRole('link', { name: 'Open QR Codes' }).click()
     await page.locator('#qr-link:enabled').waitFor()
+    await page.locator('#qr-link').selectOption(alias)
+    await page.getByRole('button', { name: 'Design a printable business card' }).click()
+    assert.equal(await printMaker.getByLabel('Card template').inputValue(), 'split')
+    assert.equal(await printMaker.getByLabel('Put the logo inside the QR code').isChecked(), true)
+    assert.equal(await printMaker.getByLabel('Back headline (optional)').inputValue(), 'Print once. Update anytime.')
     await page.getByRole('button', { name: 'Digital business card', exact: true }).click()
     await page.getByRole('link', { name: 'Manage your digital business cards', exact: true }).waitFor()
     await page.goto(base + '/business-cards?' + new URLSearchParams({ slug: alias, edit: 'contact' }), { waitUntil: 'domcontentloaded' })
