@@ -1,5 +1,5 @@
 import { mountPrintCard } from './print-card.js'
-import { DEFAULT_CARD_ACCENT, cardAccentInk, cardInitials, normalizeCardDesign } from './contact-design.js'
+import { CARD_BLOCKS, CARD_THEME_BACKGROUNDS, DEFAULT_CARD_ACCENT, cardAccentInk, cardBlockOrder, cardInitials, normalizeCardDesign } from './contact-design.js?v=4'
 
 const $ = (id) => document.getElementById(id)
 const cardsWorkspace = document.body.dataset.page === 'business-cards'
@@ -50,9 +50,13 @@ let contactLogo
 let contactLogoSequence = 0
 let contactLogoBusy = false
 let contactSaving = false
+let customBackground = false
+let contactPositions = []
+let arranging = false
 
 function readContactDesign(form) {
-  return normalizeCardDesign(Object.fromEntries(['theme', 'layout', 'accent', 'bio'].map((key) => [key, form.elements[key].value])))
+  const fields = Object.fromEntries(['theme', 'layout', 'accent', 'bio'].map((key) => [key, form.elements[key].value]))
+  return normalizeCardDesign({ ...fields, background: customBackground ? form.elements.background.value : null, positions: contactPositions })
 }
 
 function renderContactPreview() {
@@ -63,7 +67,19 @@ function renderContactPreview() {
   const shownLogo = contactLogo === undefined && editingCard?.contactCard.hasLogo
     ? '/card/' + encodeURIComponent(editingCard.slug) + '/logo'
     : contactLogo
-  $('contact-preview').dataset.cardTheme = design.theme
+  const surface = $('contact-preview')
+  surface.dataset.cardTheme = design.theme
+  if (design.background) {
+    const text = cardAccentInk(design.background)
+    surface.dataset.customCardBackground = text === '#ffffff' ? 'dark' : 'light'
+    surface.style.setProperty('--card-custom-bg', design.background)
+    surface.style.setProperty('--card-custom-ink', text)
+  } else {
+    delete surface.dataset.customCardBackground
+    surface.style.removeProperty('--card-custom-bg')
+    surface.style.removeProperty('--card-custom-ink')
+  }
+  $('contact-background-reset').disabled = !customBackground
   const card = $('contact-preview-card')
   card.dataset.cardLayout = design.layout
   card.style.setProperty('--card-accent', design.accent)
@@ -79,17 +95,129 @@ function renderContactPreview() {
   for (const [id, text] of [['contact-preview-role', [value('title'), value('company')].filter(Boolean).join(' · ')],
     ['contact-preview-bio', design.bio]]) {
     $(id).textContent = text
-    $(id).hidden = !text
+    $(id).parentElement.hidden = !text
   }
   const labels = [value('phone') && 'Call', value('phone') && form.elements.text.checked && 'Text',
     value('email') && 'Email', value('website') && 'Visit Website'].filter(Boolean)
   const actions = $('contact-preview-actions')
-  actions.hidden = !labels.length
+  actions.parentElement.hidden = !labels.length
   actions.replaceChildren(...labels.map((label) => {
     const item = document.createElement('span')
     item.textContent = label
     return item
   }))
+  renderCardPositions(design)
+}
+
+function renderCardPositions(design) {
+  const card = $('contact-preview-card')
+  const nodes = new Map(Array.from(card.children, node => [node.dataset.cardBlock, node]))
+  const ordered = cardBlockOrder(design)
+  ordered.forEach(({ id, align }, index) => {
+    const block = nodes.get(id)
+    if (align) block.dataset.cardAlign = align
+    else delete block.dataset.cardAlign
+    if (card.children[index] !== block) card.insertBefore(block, card.children[index])
+    const control = block.querySelector('select')
+    if (control) control.value = align || ''
+  })
+  const visible = Array.from(card.children).filter(node => !node.hidden)
+  visible.forEach((node, i) => {
+    if (!node.querySelector('[data-move-up]')) return
+    node.querySelector('[data-move-up]').disabled = i === 0
+    node.querySelector('[data-move-down]').disabled = i === visible.length - 1
+  })
+  card.classList.toggle('arranging-card', arranging)
+  $('card-arrange').setAttribute('aria-pressed', String(arranging))
+  $('card-arrange').textContent = arranging ? 'Done arranging' : 'Arrange sections'
+  $('card-arrange-help').hidden = !arranging
+  $('card-arrange-reset').hidden = !design.positions
+}
+
+function moveCardBlock(block, reference, below, align) {
+  const positions = cardBlockOrder(readContactDesign($('contact-panel'))).map(x => ({ ...x }))
+  const index = positions.findIndex(p => p.id === block.dataset.cardBlock)
+  const focus = document.activeElement
+  const [item] = positions.splice(index, 1)
+  if (align) item.align = align
+  const target = reference ? positions.findIndex(p => p.id === reference.dataset.cardBlock) : -1
+  positions.splice(target < 0 ? index : target + Number(below), 0, item)
+  contactPositions = positions
+  renderContactPreview()
+  if (block.contains(focus)) {
+    const nextFocus = focus.disabled ? block.querySelector('[data-drag-handle]') : focus
+    nextFocus.focus({ preventScroll: true })
+  }
+}
+
+function wireCardArrangement() {
+  const card = $('contact-preview-card')
+  for (const block of card.children) {
+    const label = CARD_BLOCKS[block.dataset.cardBlock]
+    const toolbar = document.createElement('div')
+    toolbar.className = 'card-block-toolbar'
+    toolbar.innerHTML = `<button type="button" data-drag-handle aria-label="Drag ${label}">Move ${label}</button>
+      <button type="button" data-move-up aria-label="Move ${label} up">↑</button>
+      <button type="button" data-move-down aria-label="Move ${label} down">↓</button>
+      <select aria-label="Align ${label}"><option value="">Card layout</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>`
+    block.prepend(toolbar)
+    const handle = toolbar.querySelector('[data-drag-handle]')
+    const aligner = toolbar.querySelector('select')
+    aligner.onchange = () => {
+      const positions = cardBlockOrder(readContactDesign($('contact-panel')))
+      contactPositions = positions.map(p => p.id === block.dataset.cardBlock
+        ? { id: p.id, ...(aligner.value ? { align: aligner.value } : {}) } : p)
+      renderContactPreview()
+    }
+    for (const [selector, down] of [['[data-move-up]',false],['[data-move-down]',true]]) {
+      toolbar.querySelector(selector).onclick = () => {
+        const visible = Array.from(card.children).filter(node => !node.hidden)
+        const target = visible[visible.indexOf(block) + (down ? 1 : -1)]
+        if (target) moveCardBlock(block, target, down)
+      }
+    }
+    let drag = null
+    const clear = () => {
+      drag?.target?.classList.remove('card-drop-before','card-drop-after')
+      block.classList.remove('card-block-dragging')
+      drag = null
+    }
+    handle.onpointerdown = e => {
+      if (!arranging || !e.isPrimary || e.button !== 0) return
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, target: null, moved: false }
+      handle.setPointerCapture(e.pointerId)
+    }
+    handle.onpointermove = e => {
+      if (!drag || e.pointerId !== drag.id) return
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return
+      drag.moved = true
+      block.classList.add('card-block-dragging')
+      drag.target?.classList.remove('card-drop-before','card-drop-after')
+      const visible = Array.from(card.children).filter(node => node !== block && !node.hidden)
+      const best = visible.reduce((pick, node) => {
+        const rect = node.getBoundingClientRect(), distance = Math.abs(e.clientY - (rect.top + rect.height / 2))
+        return !pick || distance < pick.distance ? { node, rect, distance } : pick
+      }, null)
+      const own = block.getBoundingClientRect()
+      if (e.clientY > own.top && e.clientY < own.bottom) drag.target = null
+      else drag.target = best?.node || null
+      drag.below = best ? e.clientY > best.rect.top + best.rect.height / 2 : false
+      drag.target?.classList.add(drag.below ? 'card-drop-after' : 'card-drop-before')
+    }
+    handle.onpointerup = e => {
+      if (!drag || e.pointerId !== drag.id) return
+      const { moved, target, below } = drag
+      clear()
+      if (!moved) return
+      const { left, width } = card.getBoundingClientRect()
+      const ratio = (e.clientX - left) / width
+      moveCardBlock(block, target, below, ratio < 1 / 3 ? 'left' : ratio > 2 / 3 ? 'right' : 'center')
+    }
+    handle.onpointercancel = clear
+    handle.onlostpointercapture = clear
+  }
+  $('card-arrange').onclick = () => { arranging = !arranging; renderContactPreview() }
+  $('card-arrange-reset').onclick = () => { contactPositions = []; renderContactPreview(); $('card-arrange').focus() }
 }
 
 const contactLogoHelp = 'PNG, JPEG or WebP up to 12 MB. This logo appears on the scanned page. The QR artwork is separate.'
@@ -137,9 +265,12 @@ function openContactForm(link = null, { focus = true } = {}) {
     }
     form.elements.text.checked = editingCard.contactCard.text === true
   }
-  for (const [key, value] of Object.entries(normalizeCardDesign(editingCard?.contactCard.design))) {
-    form.elements[key].value = value
-  }
+  const { theme, layout, accent, bio, background, positions } = normalizeCardDesign(editingCard?.contactCard.design)
+  for (const [key, value] of Object.entries({ theme, layout, accent, bio })) form.elements[key].value = value
+  customBackground = Boolean(background)
+  form.elements.background.value = background || CARD_THEME_BACKGROUNDS[theme]
+  contactPositions = positions || []
+  arranging = false
   $('contact-logo-note').textContent = contactLogoHelp
   updateContactSave()
   renderContactPreview()
@@ -596,7 +727,14 @@ function wireEditor() {
   }
   $('card-stats-refresh').onclick = () => updateCardDetails({ refresh: true })
   $('contact-panel').addEventListener('submit', saveContactCard)
-  $('contact-panel').addEventListener('input', renderContactPreview)
+  wireCardArrangement()
+  $('contact-panel').addEventListener('input', event => {
+    if (event.target.closest('.card-block-toolbar')) return
+    const form = $('contact-panel')
+    if (event.target === form.elements.background) customBackground = true
+    if (!customBackground && event.target === form.elements.theme) form.elements.background.value = CARD_THEME_BACKGROUNDS[form.elements.theme.value]
+    renderContactPreview()
+  })
   $('contact-logo-file').addEventListener('change', uploadContactLogo)
   $('contact-logo-remove').onclick = () => {
     contactLogoSequence++
@@ -609,6 +747,12 @@ function wireEditor() {
   }
   $('contact-accent-reset').onclick = () => {
     $('contact-panel').elements.accent.value = DEFAULT_CARD_ACCENT
+    renderContactPreview()
+  }
+  $('contact-background-reset').onclick = () => {
+    const form = $('contact-panel')
+    customBackground = false
+    form.elements.background.value = CARD_THEME_BACKGROUNDS[form.elements.theme.value]
     renderContactPreview()
   }
   $('qr-search-form').addEventListener('submit', (event) => {

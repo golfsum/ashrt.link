@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="/theme.js"></script>
-    <link rel="stylesheet" href="/styles.css?v=3" />
+    <link rel="stylesheet" href="/styles.css?v=4" />
     <title>QR Codes · ashrt.link</title>
   </head>
   <body data-page="qr">
@@ -82,28 +82,39 @@
                 <p id="contact-logo-note" class="panel-sub" role="status">PNG, JPEG or WebP up to 12 MB. This logo appears on the scanned page. The QR artwork is separate.</p>
                 <div class="qr-field-grid">
                   <div class="contact-control"><label for="contact-theme">Theme</label><select id="contact-theme" name="theme"><option value="paper">Warm paper</option><option value="light">Clean white</option><option value="dark">Dark slate</option></select></div>
-                  <div class="contact-control"><label for="contact-layout">Layout</label><select id="contact-layout" name="layout"><option value="centered">Centered</option><option value="left">Left aligned</option></select></div>
+                  <div class="contact-control"><label for="contact-layout">Layout</label><select id="contact-layout" name="layout"><option value="centered">Centered</option><option value="left">Left aligned</option><option value="right">Right aligned</option></select></div>
                 </div>
-                <div class="contact-accent"><label>Accent color<input name="accent" type="color" value="#185540" /></label>
-                <button id="contact-accent-reset" class="btn btn-ghost btn-sm" type="button">Reset color</button></div>
+                <div class="contact-color-row">
+                  <div class="contact-accent"><label>Accent color<input name="accent" type="color" value="#185540" /></label>
+                  <button id="contact-accent-reset" class="btn btn-ghost btn-sm" type="button">Reset accent</button></div>
+                  <div class="contact-accent"><label>Background color<input name="background" type="color" value="#fffdf6" /></label>
+                  <button id="contact-background-reset" class="btn btn-ghost btn-sm" type="button">Use theme background</button></div>
+                </div>
               </fieldset>
               <section id="contact-look" class="contact-look" aria-labelledby="contact-look-title">
                 <div class="contact-look-head">
                   <div><h3 id="contact-look-title">Live preview</h3><p class="card-workspace-only panel-sub">This is what people see when they scan your QR code. Save your edits to publish them.</p></div>
                   <div id="contact-preview-links" class="card-workspace-only"></div>
                 </div>
+                <div class="card-arrange-tools">
+                  <button id="card-arrange" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Arrange sections</button>
+                  <button id="card-arrange-reset" class="btn btn-ghost btn-sm" type="button" hidden>Reset positions</button>
+                </div>
+                <p id="card-arrange-help" class="panel-sub" hidden>Drag a section by its Move handle. Drop it above or below another section, and toward the left, center, or right to align it. You can also use the Move buttons and alignment menu.</p>
                 <div id="contact-preview" class="contact-preview" data-card-theme="paper">
                   <div id="contact-preview-card" class="business-card-public">
-                    <div class="business-card-logo" id="contact-preview-logo" hidden><img id="contact-logo-preview" alt="Logo preview" /></div>
-                    <div id="contact-preview-mark" class="business-card-mark" aria-hidden="true">YN</div>
-                    <p class="business-card-label">DIGITAL BUSINESS CARD</p>
-                    <p class="business-card-name" id="contact-preview-name">Your name</p>
-                    <p class="business-card-role" id="contact-preview-role" hidden></p>
-                    <p class="business-card-bio" id="contact-preview-bio" hidden></p>
-                    <span class="business-card-save">Save Contact</span>
-                    <p class="business-card-hint">Open the contact card, then choose to save it on your device.</p>
-                    <div id="contact-preview-actions" class="business-card-actions" hidden></div>
-                    <footer class="business-card-footer"><span class="card-brand"><img class="ashrt-mark" src="/ashrt-mark.svg" width="22" height="22" alt="" /><span class="ashrt-wordmark">ashrt.link</span></span><span>Report this card</span></footer>
+                    <div class="card-content-block" data-card-block="logo">
+                      <div class="business-card-logo" id="contact-preview-logo" hidden><img id="contact-logo-preview" alt="Logo preview" /></div>
+                      <div id="contact-preview-mark" class="business-card-mark" aria-hidden="true">YN</div>
+                    </div>
+                    <div class="card-content-block" data-card-block="label"><p class="business-card-label">DIGITAL BUSINESS CARD</p></div>
+                    <div class="card-content-block" data-card-block="name"><p class="business-card-name" id="contact-preview-name">Your name</p></div>
+                    <div class="card-content-block" data-card-block="role" hidden><p class="business-card-role" id="contact-preview-role"></p></div>
+                    <div class="card-content-block" data-card-block="bio" hidden><p class="business-card-bio" id="contact-preview-bio"></p></div>
+                    <div class="card-content-block" data-card-block="save"><span class="business-card-save">Save Contact</span></div>
+                    <div class="card-content-block" data-card-block="hint"><p class="business-card-hint">Open the contact card, then choose to save it on your device.</p></div>
+                    <div class="card-content-block" data-card-block="actions" hidden><div id="contact-preview-actions" class="business-card-actions"></div></div>
+                    <div class="card-content-block" data-card-block="footer"><footer class="business-card-footer"><span class="card-brand"><img class="ashrt-mark" src="/ashrt-mark.svg" width="22" height="22" alt="" /><span class="ashrt-wordmark">ashrt.link</span></span><span>Report this card</span></footer></div>
                   </div>
                 </div>
               </section>
@@ -255,6 +266,6 @@
 
     <script src="/shell.js?v=3"></script>
     <script src="/qr-image.js"></script>
-    <script type="module" src="/qr.js"></script>
+    <script type="module" src="/qr.js?v=4"></script>
   </body>
 </html>

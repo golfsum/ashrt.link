@@ -124,7 +124,9 @@ test('business card logo and design are public only on the card and survive ordi
   assert.equal((await post({ ...card, logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 400)
   assert.equal((await post({ ...card, logo: 'data:image/png;base64,PHN2Zz4=' })).status, 400)
   assert.equal((await post({ ...card, logo: 'a'.repeat(48 * 1024 + 1) })).status, 413)
-  const design = { theme: 'dark', layout: 'left', accent: '#fee440', bio: 'Hand wash & detail. <script>Bad</script>' }
+  const positions = ['name','bio','logo','label','role','save','hint','actions','footer']
+    .map(id => id === 'name' ? { id, align: 'center' } : { id })
+  const design = { theme: 'dark', layout: 'right', accent: '#fee440', background: '#123456', positions, bio: 'Hand wash & detail. <script>Bad</script>' }
   const added = await post({ ...card, logo, design })
   assert.equal(added.status, 200)
   assert.equal(added.body.contactCard.hasLogo, true)
@@ -144,7 +146,10 @@ test('business card logo and design are public only on the card and survive ordi
   assert.equal(listed.body.links.find((l) => l.slug === slug).contactCard.hasLogo, true)
   const page = await request(app).get(cardPath)
   assert.match(page.text, /data-card-theme="dark"/)
-  assert.match(page.text, /data-card-layout="left"/)
+  assert.match(page.text, /data-card-layout="right"/)
+  assert.match(page.text, /--card-custom-bg:#123456;--card-custom-ink:#ffffff/)
+  assert.match(page.text, /data-card-block="name" data-card-align="center"/)
+  assert.ok(page.text.indexOf('data-card-block="name"') < page.text.indexOf('data-card-block="logo"'))
   assert.match(page.text, /--card-accent:#fee440;--card-accent-ink:#000000/)
   assert.match(page.text, /Hand wash &amp; detail\. &lt;script&gt;/)
   assert.doesNotMatch(page.text, /<script>/)
@@ -156,7 +161,7 @@ test('business card logo and design are public only on the card and survive ordi
   const replacement = 'data:image/jpeg;base64,/9j/4AAQSkZJRgAB'
   assert.equal((await update({ ...card, logo: replacement })).body.contactCard.hasLogo, true)
   assert.match((await request(app).get(cardPath + '/logo')).headers['content-type'], /^image\/jpeg/)
-  const unusableDesign = { theme: 'dark" bad="true', layout: 'left"', accent: ['#ffffff'] }
+  const unusableDesign = { theme: 'dark" bad="true', layout: 'left"', accent: ['#ffffff'], background: '#fff; color: red', positions: [{ id: 'constructor', align: 'left' }] }
   assert.equal((await update({ ...card, logo: null, design: unusableDesign })).body.contactCard.hasLogo, false)
   assert.equal((await request(app).get(cardPath + '/logo')).status, 404)
   const removed = await request(app).get(cardPath)
@@ -164,6 +169,7 @@ test('business card logo and design are public only on the card and survive ordi
   assert.match(removed.text, /data-card-theme="paper"/)
   assert.match(removed.text, /data-card-layout="centered"/)
   assert.match(removed.text, /--card-accent:#185540/)
+  assert.doesNotMatch(removed.text, /data-custom-card-background|data-card-align|data-card-block="constructor"/)
   await update({ ...card, logo })
   await request(app).patch(apiPath).set('Cookie', owner.cookie).send({ status: 'disabled' })
   assert.equal((await request(app).get(cardPath + '/logo')).status, 404)
