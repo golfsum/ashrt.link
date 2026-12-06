@@ -109,6 +109,7 @@ try {
     account.domains = [
       { domain, status: 'active', isDefault: true },
       { domain: 'still-waiting.example.com', status: 'pending_ssl' },
+      { domain: 'example.net', status: 'pending_dns' },
     ]
     await users.update(account)
     await users.claimDomain(domain, user.id)
@@ -222,6 +223,14 @@ try {
       await page.waitForFunction(() => Boolean(window.ME?.email))
       assert.equal(await page.locator('html').getAttribute('data-app-theme'), 'light', path)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, path)
+      if (path === '/settings' && width === 1280) {
+        const rootWarning = page.locator('.dom-root-warning')
+        await rootWarning.getByText('links.example.net', { exact: true }).waitFor()
+        const rootSetup = page.locator('.dom-dns').filter({ has: rootWarning })
+        assert.deepEqual(await rootSetup.getByRole('textbox', { name: 'Name / Host' }).evaluateAll((fields) => fields.map((field) => field.value)), ['_ashrt', '@'])
+        const subdomain = page.locator('.dom-dns').filter({ hasText: 'Set up still-waiting.example.com' })
+        assert.deepEqual(await subdomain.getByRole('textbox', { name: 'Name / Host' }).evaluateAll((fields) => fields.map((field) => field.value)), ['_ashrt.still-waiting', 'still-waiting'])
+      }
     }
     await page.goto(base + '/qr', { waitUntil: 'domcontentloaded' })
     await page.locator('#qr-link:enabled').waitFor()
@@ -231,6 +240,18 @@ try {
     await page.getByLabel('Email (optional)').fill('hello@example.com')
     await page.getByLabel('Website (optional)').fill('https://example.com/quote')
     await page.getByLabel('Show a Text button').check()
+    await page.getByLabel('Short introduction').fill('Mobile car detailing in Tucson.')
+    await page.getByLabel('Theme', { exact: true }).selectOption('dark')
+    await page.getByLabel('Layout', { exact: true }).selectOption('left')
+    await page.getByLabel('Accent color').fill('#fee440')
+    await page.locator('#contact-logo-file').setInputFiles({
+      name: 'contact-logo.png', mimeType: 'image/png', buffer: PNG.sync.write(img),
+    })
+    await page.locator('#contact-logo-preview').waitFor()
+    await page.locator('#contact-logo-preview').evaluate((element) => element.decode())
+    assert.equal(await page.locator('#contact-preview').getAttribute('data-card-theme'), 'dark')
+    assert.equal(await page.locator('#contact-preview-card').getAttribute('data-card-layout'), 'left')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     const alias = 'desert-detail-' + width
     await page.locator('#contact-panel [name="alias"]').fill(alias)
     await page.getByRole('button', { name: 'Create business card' }).click()
@@ -255,6 +276,12 @@ try {
     await cardPage.goto(contactShort, { waitUntil: 'domcontentloaded' })
     assert.equal(new URL(cardPage.url()).pathname, '/card/' + alias)
     await cardPage.getByRole('heading', { name: 'Desert Detail' }).waitFor()
+    await cardPage.getByRole('img', { name: 'Desert Detail logo' }).evaluate((element) => element.decode())
+    await cardPage.getByText('Mobile car detailing in Tucson.').waitFor()
+    assert.equal(await cardPage.locator('body').getAttribute('data-card-theme'), 'dark')
+    assert.equal(await cardPage.locator('main').getAttribute('data-card-layout'), 'left')
+    assert.equal(await cardPage.locator('.business-card-save').evaluate((element) => getComputedStyle(element).color), 'rgb(0, 0, 0)')
+    assert.equal(await cardPage.locator('.business-card-save').evaluate((element) => getComputedStyle(element).backgroundColor), 'rgb(254, 228, 64)')
     assert.equal(await cardPage.evaluate(() => document.documentElement.scrollWidth), width)
     assert.equal(await cardPage.getByRole('link', { name: 'Call', exact: true }).getAttribute('href'), 'tel:+15205550100')
     assert.equal(await cardPage.getByRole('link', { name: 'Text', exact: true }).getAttribute('href'), 'sms:+15205550100')
@@ -265,11 +292,20 @@ try {
     await page.getByRole('button', { name: 'Edit contact details' }).click()
     const contactEmail = page.getByLabel('Email (optional)')
     assert.equal(await contactEmail.inputValue(), 'hello@example.com')
+    await page.locator('#contact-logo-preview').evaluate((element) => element.decode())
+    assert.equal(await page.getByLabel('Theme', { exact: true }).inputValue(), 'dark')
     await contactEmail.fill('quotes@example.com')
     await page.getByRole('button', { name: 'Save contact details' }).click()
     await page.getByRole('button', { name: 'Edit contact details' }).waitFor()
     await page.locator('#preview-url').filter({ hasText: contactShort }).waitFor()
     assert.match(await (await cardPage.request.get(String(vcfUrl))).text(), /quotes@example.com/)
+    await page.getByRole('button', { name: 'Edit contact details' }).click()
+    await page.getByRole('button', { name: 'Remove logo' }).click()
+    assert.equal(await page.locator('#contact-preview-mark').textContent(), 'DD')
+    await page.getByRole('button', { name: 'Save contact details' }).click()
+    await page.getByRole('button', { name: 'Edit contact details' }).waitFor()
+    await cardPage.reload({ waitUntil: 'domcontentloaded' })
+    assert.equal(await cardPage.locator('.business-card-mark').textContent(), 'DD')
     const ownerStats = await page.request.get(base + '/api/links/' + alias + '/stats')
     assert.equal((await ownerStats.json()).channels.qr, 1)
     await cardContext.close()

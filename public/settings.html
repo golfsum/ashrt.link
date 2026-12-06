@@ -38,7 +38,7 @@
               <h2>Custom Domains</h2>
               <span id="dom-plan" class="plan-tag">Pro</span>
             </div>
-            <p class="panel-sub">Serve short links from your own domain, like <span class="mono">links.yourbrand.com</span>.</p>
+            <p class="panel-sub">Use a subdomain like <span class="mono">links.yourbrand.com</span> to give your short links their own address and keep your main website where it is.</p>
 
             <div id="dom-locked" class="dom-locked" style="display:none">
               <p class="panel-sub">Custom domains start on the Pro plan.</p>
@@ -46,11 +46,14 @@
             </div>
 
             <div id="dom-area" style="display:none">
+              <label class="field-label" for="dom-input">Short-link domain</label>
               <div class="set-control">
                 <input id="dom-input" type="text" placeholder="links.yourbrand.com" class="mono" />
                 <button id="dom-add" class="btn btn-sm">Add Domain</button>
               </div>
-              <div id="dom-err" class="auth-err"></div>
+              <p class="dom-hint">Adding a domain here does not change your website or DNS. You make the DNS changes with your DNS provider.</p>
+              <div id="dom-err" class="auth-err" role="alert"></div>
+              <p id="dom-copy-status" class="dom-hint" role="status"></p>
               <div id="dom-list"></div>
             </div>
           </section>

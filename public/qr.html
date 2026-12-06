@@ -64,6 +64,38 @@
                 <label>Website (optional)<input name="website" inputmode="url" maxlength="2048" placeholder="https://example.com" /></label>
               </div>
               <label class="contact-checkbox"><input type="checkbox" name="text" /> Show a Text button when a phone number is provided</label>
+              <label>Short introduction (optional)<textarea name="bio" rows="2" maxlength="240" placeholder="Tell people a little about what you do."></textarea></label>
+              <fieldset class="contact-appearance">
+                <legend>Customize the contact page</legend>
+                <div class="contact-logo-controls">
+                  <label>Page logo (optional)<input id="contact-logo-file" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+                  <button id="contact-logo-remove" class="btn btn-ghost btn-sm" type="button" hidden>Remove logo</button>
+                </div>
+                <p id="contact-logo-note" class="panel-sub" role="status">PNG, JPEG or WebP up to 12 MB. This logo appears on the scanned page. The QR artwork is separate.</p>
+                <div class="qr-field-grid">
+                  <div class="contact-control"><label for="contact-theme">Theme</label><select id="contact-theme" name="theme"><option value="paper">Warm paper</option><option value="light">Clean white</option><option value="dark">Dark slate</option></select></div>
+                  <div class="contact-control"><label for="contact-layout">Layout</label><select id="contact-layout" name="layout"><option value="centered">Centered</option><option value="left">Left aligned</option></select></div>
+                </div>
+                <div class="contact-accent"><label>Accent color<input name="accent" type="color" value="#185540" /></label>
+                <button id="contact-accent-reset" class="btn btn-ghost btn-sm" type="button">Reset color</button></div>
+              </fieldset>
+              <section class="contact-look" aria-labelledby="contact-look-title">
+                <h3 id="contact-look-title">Live preview</h3>
+                <div id="contact-preview" class="contact-preview" data-card-theme="paper">
+                  <div id="contact-preview-card" class="business-card-public">
+                    <div class="business-card-logo" id="contact-preview-logo" hidden><img id="contact-logo-preview" alt="Logo preview" /></div>
+                    <div id="contact-preview-mark" class="business-card-mark" aria-hidden="true">YN</div>
+                    <p class="business-card-label">DIGITAL BUSINESS CARD</p>
+                    <p class="business-card-name" id="contact-preview-name">Your name</p>
+                    <p class="business-card-role" id="contact-preview-role" hidden></p>
+                    <p class="business-card-bio" id="contact-preview-bio" hidden></p>
+                    <span class="business-card-save">Save Contact</span>
+                    <p class="business-card-hint">Open the contact card, then choose to save it on your device.</p>
+                    <div id="contact-preview-actions" class="business-card-actions" hidden></div>
+                    <footer class="business-card-footer"><span>ashrt.link</span><span>Report this card</span></footer>
+                  </div>
+                </div>
+              </section>
               <label id="contact-alias-field">Custom short code (optional)<input name="alias" pattern="[a-zA-Z0-9_\-]{2,32}" maxlength="32" placeholder="desertdetail" /></label>
               <button id="contact-save" class="btn btn-sm" type="submit">Create business card</button>
               <p id="contact-status" class="panel-sub" role="status"></p>
@@ -149,6 +181,6 @@
 
     <script src="/shell.js"></script>
     <script src="/qr-image.js"></script>
-    <script src="/qr.js"></script>
+    <script type="module" src="/qr.js"></script>
   </body>
 </html>

@@ -56,6 +56,7 @@ import {
 } from './lib/plans.js'
 import { validateUrl, checkStored, applyUtm, registrableDomain } from './lib/urls.js'
 import { validateContactCard, makeVCard, renderContactCard } from './lib/contact-card.js'
+import { MAX_LOGO_DATA_BYTES as MAX_QR_LOGO_BYTES, readRasterImage } from './lib/raster-image.js'
 import { hit, limit, usage as budgetUsage, clientId, clientIp, hashClient } from './lib/ratelimit.js'
 import { classifyRequest } from './lib/bots.js'
 import { checkIntegrity, applyFixes } from './lib/integrity.js'
@@ -95,6 +96,8 @@ import {
 import {
   DOMAIN_RE,
   DOMAIN_STATES,
+  domainZone,
+  isApex as isApexDomain,
   diagnose as diagnoseDomain,
   dnsInstructions,
   verificationToken as domainVerificationToken,
@@ -521,7 +524,10 @@ function publicLink(l, { admin = false, user = null } = {}) {
   // The owner (and an admin) can see where this link used to point, and how
   // much traffic it has been getting, so changing it is an informed decision.
   if (admin || (user && l.owner === user.id)) {
-    if (l.contactCard) out.contactCard = l.contactCard
+    if (l.contactCard) {
+      const { logo, ...card } = l.contactCard
+      out.contactCard = { ...card, hasLogo: Boolean(logo) }
+    }
     const depth = admin ? HISTORY_CAP : historyDepth(user)
     out.history = (l.history || []).slice(0, depth)
     // What a deeper plan would show, so the UI can say what is behind the
@@ -1167,6 +1173,8 @@ async function validateDomainTarget(value) {
 /** Everything the settings page needs to show one domain. */
 const domainView = (user, d) => ({
   domain: d.domain,
+  dnsZone: domainZone(d.domain),
+  isApex: isApexDomain(d.domain),
   status: d.status || 'pending_dns',
   statusLabel: DOMAIN_STATES[d.status] || DOMAIN_STATES.pending_dns,
   live: usableQrDomains(user).some((entry) => entry.domain === d.domain),
@@ -1536,7 +1544,7 @@ app.post('/api/links', requireScope('links:write'), async (req, res) => {
   let contactCard
   if (isContact) {
     const result = validateContactCard(req.body.contactCard, { blocked: await blockedDomains(), selfHost: SELF_HOST })
-    if (result.error) return res.status(400).json({ error: result.error })
+    if (result.error) return res.status(result.status || 400).json({ error: result.error })
     contactCard = result.card
   }
   const guest = user ? null : guestId(req, res)
@@ -1913,8 +1921,11 @@ app.patch('/api/links/:slug', requireUser, requireScope('links:write'), async (r
   if (Object.hasOwn(req.body || {}, 'contactCard')) {
     if (!link.contactCard) return res.status(400).json({ error: 'Create a new digital business card instead of converting this link.' })
     const result = validateContactCard(req.body.contactCard, { blocked: await blockedDomains(), selfHost: SELF_HOST })
-    if (result.error) return res.status(400).json({ error: result.error })
+    if (result.error) return res.status(result.status || 400).json({ error: result.error })
+    const { logo: existingLogo, design: existingDesign } = link.contactCard
     link.contactCard = result.card
+    if (!Object.hasOwn(result.card, 'logo') && existingLogo) link.contactCard.logo = existingLogo
+    if (!Object.hasOwn(result.card, 'design') && existingDesign) link.contactCard.design = existingDesign
     link.title = result.card.name
   }
 
@@ -2467,7 +2478,7 @@ async function serveQr(req, res) {
     return res.status(413).json({ error: 'That image is too large. Try a smaller image.' })
   }
   const placement = req.body?.placement
-  if (withArtwork && ((artwork !== null && !validQrImage(artwork)) || !['center', 'above'].includes(placement))) {
+  if (withArtwork && ((artwork !== null && !readRasterImage(artwork)) || !['center', 'above'].includes(placement))) {
     return res.status(400).json({ error: 'Choose a valid PNG, JPEG or WebP image and placement.' })
   }
   let data = String(req.query.data || '').slice(0, 2048)
@@ -2593,17 +2604,6 @@ app.get('/api/qr/style', requireUser, (req, res) => {
   })
 })
 
-/** A logo has to be small: it is stored on the account and sent with every code. */
-const MAX_QR_LOGO_BYTES = 48 * 1024
-function validQrImage(logo) {
-  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(logo || ''))
-  if (!match || match[2].length % 4 !== 0) return false
-  const bytes = Buffer.from(match[2], 'base64')
-  if (match[1] === 'png') return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-  if (match[1] === 'jpeg') return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-  return bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP'
-}
-
 app.patch('/api/qr/style', requireUser, async (req, res) => {
   const deny = requireFeature(req.user, 'brandedQr', 'QR customisation')
   if (deny) return res.status(deny.status).json(deny.body)
@@ -2633,7 +2633,7 @@ app.patch('/api/qr/style', requireUser, async (req, res) => {
       if (logo.length > MAX_QR_LOGO_BYTES) {
         return res.status(413).json({ error: `That image is too large. Keep it under ${Math.round(MAX_QR_LOGO_BYTES / 1024)}KB.` })
       }
-      if (!validQrImage(logo)) {
+      if (!readRasterImage(logo)) {
         return res.status(400).json({ error: 'Upload a PNG, JPEG or WebP image.' })
       }
       next.logo = logo
@@ -3592,14 +3592,20 @@ const interstitialPage = (link) =>
 
 // Contact pages do not count extra hits. The short-link redirect records the
 // click or scan once, and going straight to the page or vCard is read-only.
-app.get(['/card/:slug', '/card/:slug/contact.vcf'], limit('redirect:minute'), async (req, res) => {
+app.get(['/card/:slug', '/card/:slug/contact.vcf', '/card/:slug/logo'], limit('redirect:minute'), async (req, res) => {
   res.set('Cache-Control', 'no-store')
   const slug = req.params.slug
   const link = /^[a-zA-Z0-9_-]{1,32}$/.test(slug) ? await store.get(slug) : null
-  if (!link?.contactCard || effectiveStatus(link) !== 'active') {
+  const logoRequest = req.path.endsWith('/logo')
+  const ownerLogoPreview = logoRequest && link?.owner && link.owner === req.user?.id
+  if (!link?.contactCard || (effectiveStatus(link) !== 'active' && !ownerLogoPreview)) {
     return res.status(404).type('html').send(notFoundPage())
   }
   const card = { ...link.contactCard }
+  if (logoRequest) {
+    const image = readRasterImage(card.logo)
+    return image ? res.type(image.mime).send(image.bytes) : res.status(404).end()
+  }
   if (card.website && !checkStored(card.website, { blocked: await blockedDomains() }).ok) card.website = ''
   if (req.path.endsWith('/contact.vcf')) {
     res.set('Content-Disposition', `inline; filename="${slug}.vcf"`)

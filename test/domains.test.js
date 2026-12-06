@@ -82,7 +82,12 @@ test('adding a domain returns the exact records to publish', async () => {
 
   const txt = res.body.domain.records.find((r) => r.type === 'TXT')
   const route = res.body.domain.records.find((r) => r.type === 'CNAME')
+  assert.equal(res.body.domain.dnsZone, 'example.com')
+  assert.equal(res.body.domain.isApex, false)
   assert.equal(txt.name, '_ashrt.links.example.com')
+  assert.equal(txt.relativeName, '_ashrt.links')
+  assert.equal(route.relativeName, 'links')
+  assert.equal(route.fullName, 'links.example.com')
   assert.match(txt.value, /^ashrt-verify=/)
   assert.ok(route, 'a subdomain gets a CNAME')
   assert.equal(res.body.domain.isDefault, true, 'the first domain becomes the default')
@@ -95,6 +100,9 @@ test('an apex domain is told to use an A record, not a CNAME', async () => {
   const kinds = res.body.domain.records.map((r) => r.type)
   assert.ok(kinds.includes('A'), 'an apex domain cannot be a CNAME')
   assert.ok(!kinds.includes('CNAME'))
+  assert.equal(res.body.domain.isApex, true)
+  assert.equal(res.body.domain.dnsZone, 'apex-example.com')
+  assert.deepEqual(res.body.domain.records.map((r) => r.relativeName), ['_ashrt', '@'])
 })
 
 test('the verification token is specific to the account and the domain', async () => {
@@ -393,4 +401,14 @@ test('a domain awaiting HTTPS cannot be selected or become the default printed U
   assert.match(made.body.shortUrl, /^http:\/\/localhost:4999\//)
   const qr = await request(app).get('/api/qr').query({ slug: made.body.slug, domain: 'tls-wait.example' }).set('Cookie', owner.cookie)
   assert.equal(qr.status, 409)
+})
+
+test('DNS names keep the full path relative to a common country-code domain', async () => {
+  const { dnsInstructions, isApex } = await import('../lib/domains.js')
+  assert.equal(isApex('example.co.uk'), true)
+  const [ownership, routing] = dnsInstructions('test.links.example.co.uk', 'test-token')
+  assert.equal(ownership.relativeName, '_ashrt.test.links')
+  assert.equal(ownership.fullName, '_ashrt.test.links.example.co.uk')
+  assert.equal(routing.relativeName, 'test.links')
+  assert.equal(routing.fullName, 'test.links.example.co.uk')
 })

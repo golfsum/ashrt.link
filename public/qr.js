@@ -1,3 +1,5 @@
+import { DEFAULT_CARD_ACCENT, cardAccentInk, cardInitials, normalizeCardDesign } from './contact-design.js'
+
 const $ = (id) => document.getElementById(id)
 
 let links = []
@@ -32,7 +34,88 @@ function setMode(mode) {
 }
 
 let editingCard = null
+let contactLogo
+let contactLogoSequence = 0
+let contactLogoBusy = false
+let contactSaving = false
+
+function readContactDesign(form) {
+  return normalizeCardDesign(Object.fromEntries(['theme', 'layout', 'accent', 'bio'].map((key) => [key, form.elements[key].value])))
+}
+
+function renderContactPreview() {
+  const form = $('contact-panel')
+  const value = (key) => form.elements[key].value.trim()
+  const design = readContactDesign(form)
+  const name = value('name') || 'Your name'
+  const shownLogo = contactLogo === undefined && editingCard?.contactCard.hasLogo
+    ? '/card/' + encodeURIComponent(editingCard.slug) + '/logo'
+    : contactLogo
+  $('contact-preview').dataset.cardTheme = design.theme
+  const card = $('contact-preview-card')
+  card.dataset.cardLayout = design.layout
+  card.style.setProperty('--card-accent', design.accent)
+  card.style.setProperty('--card-accent-ink', cardAccentInk(design.accent))
+  $('contact-preview-mark').textContent = cardInitials(name)
+  $('contact-preview-mark').hidden = Boolean(shownLogo)
+  $('contact-preview-logo').hidden = !shownLogo
+  $('contact-logo-remove').hidden = !shownLogo
+  const photo = $('contact-logo-preview')
+  if (shownLogo && photo.getAttribute('src') !== shownLogo) photo.src = shownLogo
+  if (!shownLogo) photo.removeAttribute('src')
+  $('contact-preview-name').textContent = name
+  for (const [id, text] of [['contact-preview-role', [value('title'), value('company')].filter(Boolean).join(' · ')],
+    ['contact-preview-bio', design.bio]]) {
+    $(id).textContent = text
+    $(id).hidden = !text
+  }
+  const labels = [value('phone') && 'Call', value('phone') && form.elements.text.checked && 'Text',
+    value('email') && 'Email', value('website') && 'Visit Website'].filter(Boolean)
+  const actions = $('contact-preview-actions')
+  actions.hidden = !labels.length
+  actions.replaceChildren(...labels.map((label) => {
+    const item = document.createElement('span')
+    item.textContent = label
+    return item
+  }))
+}
+
+const contactLogoHelp = 'PNG, JPEG or WebP up to 12 MB. This logo appears on the scanned page. The QR artwork is separate.'
+
+function updateContactSave() {
+  $('contact-save').disabled = contactLogoBusy || contactSaving
+  $('contact-logo-file').disabled = contactSaving
+  $('contact-logo-remove').disabled = contactSaving
+}
+
+async function uploadContactLogo(event) {
+  const file = event.target.files[0]
+  if (!file || contactSaving) return
+  const request = ++contactLogoSequence
+  contactLogoBusy = true
+  $('contact-logo-note').textContent = 'Preparing logo…'
+  updateContactSave()
+  try {
+    const prepared = await window.QrImage.prepare(file)
+    if (request !== contactLogoSequence) return
+    contactLogo = prepared
+    $('contact-logo-note').textContent = 'Logo ready. Save the card to publish it.'
+    renderContactPreview()
+  } catch (error) {
+    if (request === contactLogoSequence) $('contact-logo-note').textContent = error.message || 'Could not open that image.'
+  } finally {
+    if (request === contactLogoSequence) {
+      event.target.value = ''
+      contactLogoBusy = false
+      updateContactSave()
+    }
+  }
+}
 function openContactForm(link = null) {
+  if (contactSaving) return
+  contactLogoSequence++
+  contactLogoBusy = false
+  contactLogo = undefined
   editingCard = link?.contactCard ? link : null
   const form = $('contact-panel')
   form.reset()
@@ -42,6 +125,12 @@ function openContactForm(link = null) {
     }
     form.elements.text.checked = editingCard.contactCard.text === true
   }
+  for (const [key, value] of Object.entries(normalizeCardDesign(editingCard?.contactCard.design))) {
+    form.elements[key].value = value
+  }
+  $('contact-logo-note').textContent = contactLogoHelp
+  updateContactSave()
+  renderContactPreview()
   $('contact-alias-field').hidden = Boolean(editingCard)
   $('contact-form-title').textContent = editingCard ? 'Edit digital business card' : 'Create a digital business card'
   $('contact-save').textContent = editingCard ? 'Save contact details' : 'Create business card'
@@ -54,13 +143,16 @@ async function saveContactCard(event) {
   event.preventDefault()
   const button = $('contact-save')
   if (button.disabled) return
-  button.disabled = true
+  contactSaving = true
+  updateContactSave()
   const status = $('contact-status')
   const target = editingCard
   const form = new FormData($('contact-panel'))
   const contactCard = Object.fromEntries(['name', 'company', 'title', 'phone', 'email', 'website']
     .map((key) => [key, String(form.get(key) || '').trim()]))
   contactCard.text = form.has('text')
+  contactCard.design = readContactDesign($('contact-panel'))
+  if (contactLogo !== undefined) contactCard.logo = contactLogo
   status.textContent = 'Saving business card…'
   try {
     const res = await fetch(target ? '/api/links/' + encodeURIComponent(target.slug) : '/api/links', {
@@ -80,11 +172,12 @@ async function saveContactCard(event) {
     renderLinks()
     updatePreview()
     await fetchLinks()
-    window.toast(target ? 'Contact details updated' : 'Business card created')
+    window.toast(target ? 'Business card updated' : 'Business card created')
   } catch (err) {
     status.textContent = err.message
   } finally {
-    button.disabled = false
+    contactSaving = false
+    updateContactSave()
   }
 }
 
@@ -405,6 +498,21 @@ function wireEditor() {
   $('contact-mode').onclick = () => openContactForm()
   $('contact-edit').onclick = () => openContactForm(selected)
   $('contact-panel').addEventListener('submit', saveContactCard)
+  $('contact-panel').addEventListener('input', renderContactPreview)
+  $('contact-logo-file').addEventListener('change', uploadContactLogo)
+  $('contact-logo-remove').onclick = () => {
+    contactLogoSequence++
+    contactLogoBusy = false
+    contactLogo = null
+    $('contact-logo-file').value = ''
+    $('contact-logo-note').textContent = 'The card will show initials after you save.'
+    updateContactSave()
+    renderContactPreview()
+  }
+  $('contact-accent-reset').onclick = () => {
+    $('contact-panel').elements.accent.value = DEFAULT_CARD_ACCENT
+    renderContactPreview()
+  }
   $('qr-search-form').addEventListener('submit', (event) => {
     event.preventDefault()
     initialSelection = false

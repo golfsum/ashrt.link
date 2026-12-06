@@ -1735,6 +1735,8 @@ a.atable-row:hover { background: var(--panel-2); }
   .filters .segment { display: flex; }
   .filters .segment button { flex: 1; }
 }
+.dom-row { flex-wrap: wrap; }
+.dom-row > .mono { overflow-wrap: anywhere; }
 .dom-row-actions { display: flex; gap: 6px; align-items: center; }
 .dom-dns {
   background: var(--bg);
@@ -1743,7 +1745,14 @@ a.atable-row:hover { background: var(--panel-2); }
   padding: 12px 14px;
   margin: 8px 0 14px;
 }
-.dom-dns-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.dom-dns h3 { margin: 0 0 8px; font-size: 16px; overflow-wrap: anywhere; }
+.dom-dns p { line-height: 1.5; }
+.dom-dns-row { display: grid; gap: 6px; margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.dom-dns-row h4 { font-size: 14px; }
+.dom-dns-row p { font-size: 12px; color: var(--muted); }
+.dom-record-field { display: grid; grid-template-columns: minmax(74px, .45fr) minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.dom-record-field input { min-width: 0; width: 100%; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 5px 6px; font-size: 12px; }
+.dom-root-warning { margin-bottom: 10px; padding: 8px 10px; border-inline-start: 3px solid currentColor; color: var(--text); background: var(--panel-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .dom-dns-row span { font-size: 12px; color: var(--muted); font-weight: 500; }
 .dom-dns-row code {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -2537,42 +2546,90 @@ html[data-app-theme] .sidebar-foot { margin-top: 0; }
 .qr-modal .modal-actions { flex-wrap: wrap; }
 .qr-modal .qr-preview:empty[aria-busy="true"] { background: var(--panel-2); }
 
-/* Public business cards use the same paper-and-green identity as Ashrt's homepage. */
-.business-card-page {
+/* The public page and its in-editor preview share the same component. */
+.business-card-page, .contact-preview {
+  --card-bg: #f3f1e7;
+  --card-surface: #fffdf6;
+  --card-ink: #142a21;
+  --card-muted: #46594d;
+  --card-border: #d9dacf;
+  --card-hover: #f0efe7;
   color-scheme: light;
+  background: var(--card-bg);
+  color: var(--card-ink);
+}
+[data-card-theme="light"] {
+  --card-bg: #edf1f5;
+  --card-surface: #fff;
+  --card-ink: #1a2535;
+  --card-muted: #47566a;
+  --card-border: #cbd5e1;
+  --card-hover: #eef2f7;
+}
+[data-card-theme="dark"] {
+  color-scheme: dark;
+  --card-bg: #17191d;
+  --card-surface: #22262d;
+  --card-ink: #edf0f4;
+  --card-muted: #b6c0cf;
+  --card-border: #4a535f;
+  --card-hover: #2c333d;
+}
+.business-card-page {
   display: grid;
   place-items: start center;
-  background: #f3f1e7;
-  color: #142a21;
   background-image: none;
   padding: clamp(18px, 7vh, 70px) 16px 24px;
 }
 .business-card-public {
-  background: #fffdf6;
-  border: 1px solid #d9dacf;
+  --card-accent: #185540;
+  --card-accent-ink: #fff;
+  background: var(--card-surface);
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   width: min(100%, 440px);
+  min-width: 0;
   padding: clamp(22px, 7vw, 42px);
   text-align: center;
   box-shadow: 0 12px 30px #142a210c;
 }
+.business-card-mark, .business-card-logo { margin: 0 auto 19px; display: grid; place-items: center; }
 .business-card-mark {
-  display: grid; place-items: center; margin: 0 auto 19px;
   width: 66px; height: 66px; border-radius: 50%;
-  color: #fffdf6; background: #185540; font: 600 19px/1 system-ui, sans-serif;
+  color: var(--card-accent-ink); background: var(--card-accent); font: 600 19px/1 system-ui, sans-serif;
 }
-.business-card-label { color: #375d4b; font-size: 10px; font-weight: 750; letter-spacing: .14em; margin-bottom: 7px; }
-.business-card-public h1 { font: 500 clamp(32px, 9vw, 46px)/1.03 Georgia, serif; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.business-card-role { color: #46594d; margin-top: 9px; overflow-wrap: anywhere; }
-.business-card-save { display:block; margin-top: 24px; background: #185540; border-radius: 6px; color: #fffdf6; font-size: 16px; font-weight: 700; padding: 13px; }
-.business-card-save:hover { background:#103c2d; }
-.business-card-hint { margin-top: 9px; color: #46594d; font-size: 12px; line-height: 1.45; }
+.business-card-logo { width: fit-content; max-width: 100%; padding: 7px; border: 1px solid var(--card-border); border-radius: 10px; background: #fff; }
+.business-card-logo img { display: block; max-width: min(124px, 100%); max-height: 86px; object-fit: contain; }
+.business-card-label { color: var(--card-muted); font-size: 10px; font-weight: 750; letter-spacing: .14em; margin-bottom: 7px; }
+.business-card-public h1, .business-card-name { font: 500 clamp(32px, 9vw, 46px)/1.03 Georgia, serif; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.business-card-role, .business-card-bio { color: var(--card-muted); margin-top: 9px; overflow-wrap: anywhere; }
+.business-card-bio { margin-top: 13px; line-height: 1.55; }
+.business-card-save { display: block; margin-top: 24px; background: var(--card-accent); border-radius: 6px; color: var(--card-accent-ink); font-size: 16px; font-weight: 700; padding: 13px; text-align: center; }
+a.business-card-save:hover { text-decoration: underline; }
+.business-card-hint { margin-top: 9px; color: var(--card-muted); font-size: 12px; line-height: 1.45; }
 .business-card-actions { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 18px; }
-.business-card-actions a { color: #185540; border: 1px solid #d4dccf; border-radius: 6px; padding: 9px 12px; font-size: 13px; font-weight: 650; }
-.business-card-actions a:hover { background: #e8efe5; }
-.business-card-public a:focus-visible { outline: 2px solid #185540; outline-offset: 3px; }
-.business-card-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 27px; border-top: 1px solid #d9dacf; padding: 13px 0 0; color: #46594d; font-size: 11px; }
+.business-card-actions > * { color: var(--card-ink); border: 1px solid var(--card-border); border-radius: 6px; padding: 9px 12px; font-size: 13px; font-weight: 650; }
+.business-card-actions a:hover { background: var(--card-hover); }
+.business-card-public a:focus-visible { outline: 2px solid var(--card-ink); outline-offset: 3px; }
+.business-card-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 27px; border-top: 1px solid var(--card-border); padding: 13px 0 0; color: var(--card-muted); font-size: 11px; }
 .business-card-footer a { color: inherit; }
+.business-card-public[data-card-layout="left"] { text-align: left; }
+[data-card-layout="left"] .business-card-mark, [data-card-layout="left"] .business-card-logo { margin-left: 0; }
+[data-card-layout="left"] .business-card-actions { justify-content: flex-start; }
+.contact-appearance { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.contact-appearance legend { font-size: 14px; font-weight: 650; padding: 0 4px; }
+.contact-control { display: grid; gap: 6px; min-width: 0; }
+.contact-logo-controls, .contact-accent { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.contact-logo-controls label { flex: 1 1 210px; }
+.contact-logo-controls input { width: 100%; }
+.contact-appearance #contact-logo-note { margin: 0; }
+.contact-accent input { width: 64px; height: 34px; padding: 3px; cursor: pointer; }
+.qr-picker textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit; resize: vertical; }
+.contact-look { display: grid; gap: 6px; }
+.contact-look h3 { font-size: 14px; }
+.contact-preview { border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; display: grid; justify-items: center; }
+.contact-preview .business-card-public { padding: clamp(14px, 4vw, 28px); }
+.contact-preview .business-card-name { font-size: clamp(26px, 6vw, 38px); }
 .qr-picker .contact-checkbox { display: flex; align-items: center; }
 .qr-picker .contact-checkbox input { width: auto; }
 .qr-contact-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }

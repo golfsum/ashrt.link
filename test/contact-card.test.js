@@ -113,3 +113,57 @@ test('vCard escapes values and folds UTF-8 without splitting characters', () => 
   assert.ok(unfolded.includes('FN:' + 'É'.repeat(47) + '\\,\\;\\\\contact\r\n'))
   assert.ok(unfolded.includes('ORG:Café\\nORG:Fake\r\n'))
 })
+
+const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+test('business card logo and design are public only on the card and survive ordinary edits', async () => {
+  const owner = await account('custom-card@example.com')
+  const post = (contactCard) => request(app).post('/api/links').set('Cookie', owner.cookie).send({ contactCard })
+  assert.equal((await post({ ...card, logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 400)
+  assert.equal((await post({ ...card, logo: 'data:image/png;base64,PHN2Zz4=' })).status, 400)
+  assert.equal((await post({ ...card, logo: 'a'.repeat(48 * 1024 + 1) })).status, 413)
+  const design = { theme: 'dark', layout: 'left', accent: '#fee440', bio: 'Hand wash & detail. <script>Bad</script>' }
+  const added = await post({ ...card, logo, design })
+  assert.equal(added.status, 200)
+  assert.equal(added.body.contactCard.hasLogo, true)
+  assert.deepEqual(added.body.contactCard.design, design)
+  const { slug } = added.body
+  const cardPath = '/card/' + slug
+  const apiPath = '/api/links/' + slug
+  const update = (contactCard) => request(app).patch(apiPath).set('Cookie', owner.cookie).send({ contactCard })
+  const asset = await request(app).get(cardPath + '/logo')
+  assert.equal(asset.status, 200)
+  assert.match(asset.headers['content-type'], /^image\/png/)
+  assert.equal(asset.headers['x-content-type-options'], 'nosniff')
+  assert.equal(asset.headers['cache-control'], 'no-store')
+  assert.deepEqual(asset.body, Buffer.from(logo.split(',')[1], 'base64'))
+  const listed = await request(app).get('/api/links').set('Cookie', owner.cookie)
+  assert.doesNotMatch(listed.text, /data:image/)
+  assert.equal(listed.body.links.find((l) => l.slug === slug).contactCard.hasLogo, true)
+  const page = await request(app).get(cardPath)
+  assert.match(page.text, /data-card-theme="dark"/)
+  assert.match(page.text, /data-card-layout="left"/)
+  assert.match(page.text, /--card-accent:#fee440;--card-accent-ink:#000000/)
+  assert.match(page.text, /Hand wash &amp; detail\. &lt;script&gt;/)
+  assert.doesNotMatch(page.text, /<script>/)
+  assert.doesNotMatch((await request(app).get(cardPath + '/contact.vcf')).text, /Hand wash|PHOTO|base64/)
+  const edited = await update({ ...card, email: 'another@example.com' })
+  assert.equal(edited.body.shortUrl, added.body.shortUrl)
+  assert.equal(edited.body.contactCard.hasLogo, true)
+  assert.deepEqual(edited.body.contactCard.design, design)
+  const replacement = 'data:image/jpeg;base64,/9j/4AAQSkZJRgAB'
+  assert.equal((await update({ ...card, logo: replacement })).body.contactCard.hasLogo, true)
+  assert.match((await request(app).get(cardPath + '/logo')).headers['content-type'], /^image\/jpeg/)
+  const unusableDesign = { theme: 'dark" bad="true', layout: 'left"', accent: ['#ffffff'] }
+  assert.equal((await update({ ...card, logo: null, design: unusableDesign })).body.contactCard.hasLogo, false)
+  assert.equal((await request(app).get(cardPath + '/logo')).status, 404)
+  const removed = await request(app).get(cardPath)
+  assert.match(removed.text, /business-card-mark[^>]*>DD</)
+  assert.match(removed.text, /data-card-theme="paper"/)
+  assert.match(removed.text, /data-card-layout="centered"/)
+  assert.match(removed.text, /--card-accent:#185540/)
+  await update({ ...card, logo })
+  await request(app).patch(apiPath).set('Cookie', owner.cookie).send({ status: 'disabled' })
+  assert.equal((await request(app).get(cardPath + '/logo')).status, 404)
+  assert.equal((await request(app).get(cardPath + '/logo').set('Cookie', owner.cookie)).status, 200)
+})

@@ -69,7 +69,20 @@ async function loadDomains() {
       ? `<div class="dom-hint">Your plan covers ${data.limit} domain${data.limit === 1 ? '' : 's'}. <a href="/account">See plans</a></div>`
       : '')
 
-  $('dom-list').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => delDomain(b.dataset.del)))
+  $('dom-list').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => delDomain(b.dataset.del, b.dataset.live === 'true')))
+  $('dom-list').querySelectorAll('[data-copy-dns]').forEach((button) => {
+    button.onclick = async () => {
+      const input = button.closest('.dom-record-field').querySelector('input')
+      try {
+        await navigator.clipboard.writeText(input.value)
+        $('dom-copy-status').textContent = input.getAttribute('aria-label') + ' copied.'
+      } catch {
+        input.focus()
+        input.select()
+        $('dom-copy-status').textContent = 'The text is selected. Use your device’s copy command.'
+      }
+    }
+  })
   $('dom-list').querySelectorAll('[data-verify]').forEach((b) => (b.onclick = () => verifyDomain(b.dataset.verify, b)))
   $('dom-list').querySelectorAll('[data-default]').forEach((b) => (b.onclick = () => setDefault(b.dataset.default)))
   $('dom-list').querySelectorAll('[data-save-redirects]').forEach((b) => {
@@ -77,11 +90,37 @@ async function loadDomains() {
   })
 }
 
-/** One DNS record, written the way a DNS panel asks for it. */
-const recordRow = (r) => `<div class="dom-dns-row">
-    <span>${r.purpose === 'ownership' ? 'Prove you own it' : 'Point it here'}</span>
-    <code>${escapeHtml(r.type)} ${escapeHtml(r.name)} → ${escapeHtml(r.value)}</code>
+/** One copyable field in the same order as a DNS provider's record form. */
+const recordField = (label, value) => `<div class="dom-record-field">
+    <span>${label}</span>
+    <input readonly class="mono" aria-label="${label}" value="${escapeHtml(value)}" />
+    <button class="btn btn-ghost btn-sm" type="button" data-copy-dns aria-label="Copy ${label}">Copy</button>
   </div>`
+
+const recordRow = (r) => `<section class="dom-dns-row">
+    <h4>${r.purpose === 'ownership' ? '1. Verify ownership with TXT' : '2. Connect your short-link address'}</h4>
+    ${recordField('Type', r.type)}
+    ${recordField('Name / Host', r.relativeName ?? r.name)}
+    ${recordField('Value / Target', r.value)}
+    ${r.fullName ? `<p>Full record name: <code>${escapeHtml(r.fullName)}</code></p>` : ''}
+  </section>`
+
+function dnsSetup(d) {
+  const zone = d.dnsZone || d.domain
+  return `<div class="dom-dns">
+    <h3>Set up ${escapeHtml(d.domain)}</h3>
+    ${d.isApex ? `<div class="dom-root-warning">
+      <b>This is your main domain.</b> Changing its website A record can take your existing site offline.
+      To keep it where it is, leave the <code>@</code> record alone and add a separate short-link domain such as
+      <code>links.${escapeHtml(zone)}</code> instead. That setup gets its own TXT and CNAME records. If your plan only allows one domain, remove this pending entry first.
+    </div>` : ''}
+    <p>Open the DNS settings for <b>${escapeHtml(zone)}</b> at the provider that manages your domain and add each record below.
+    Use the Name / Host shown if your provider appends the domain. If it asks for the full record name, use the one listed below each record.</p>
+    ${(d.records || []).map(recordRow).join('')}
+    <p class="dom-dns-note">Leave TTL on Auto or its default. If you use Cloudflare, set the routing record to <b>DNS only</b> while verifying.
+    Save both records, then choose <b>Check domain</b> above. Wait for the status to say <b>Live</b> before sharing or printing.</p>
+  </div>`
+}
 
 /** What has been checked, and what is still outstanding. */
 const checkRow = (c) => `<div class="dom-check ${c.ok ? 'ok' : 'pending'}">
@@ -105,7 +144,7 @@ function domainRow(d, total) {
       <span class="dom-row-actions">
         ${d.live ? '' : `<button class="btn btn-sm" data-verify="${escapeHtml(d.domain)}">Check domain</button>`}
         ${d.live && !d.isDefault ? `<button class="btn btn-ghost btn-sm" data-default="${escapeHtml(d.domain)}">Make default</button>` : ''}
-        <button class="icon-btn danger" data-del="${escapeHtml(d.domain)}" title="Remove">✕</button>
+        <button class="icon-btn danger" data-del="${escapeHtml(d.domain)}" data-live="${d.live}" title="Remove domain" aria-label="Remove ${escapeHtml(d.domain)}">✕</button>
       </span>
     </div>
     ${d.message ? `<div class="dom-hint">${escapeHtml(d.message)}</div>` : ''}
@@ -122,10 +161,7 @@ function domainRow(d, total) {
                     placeholder="https://yourbrand.com/links (optional)" />
              <button class="btn btn-sm" data-save-redirects="${escapeHtml(d.domain)}">Save</button>
            </div>`
-        : `<div class="dom-dns">
-             ${(d.records || []).map(recordRow).join('')}
-             <div class="dom-dns-note">DNS can take a few minutes to spread. Press Check domain once both records are published.</div>
-           </div>`
+        : dnsSetup(d)
     }`
 }
 
@@ -206,9 +242,16 @@ async function addDomain() {
   await loadDomains()
 }
 
-async function delDomain(domain) {
-  await fetch('/api/domains/' + encodeURIComponent(domain), { method: 'DELETE' })
-  await loadDomains()
+async function delDomain(domain, live) {
+  if (live && !window.confirm('Remove ' + domain + '? Links and QR codes already shared on this domain may stop working.')) return
+  $('dom-err').textContent = ''
+  try {
+    const res = await fetch('/api/domains/' + encodeURIComponent(domain), { method: 'DELETE' })
+    if (!res.ok) throw new Error('Could not remove this domain.')
+    await loadDomains()
+  } catch (err) {
+    $('dom-err').textContent = err.message
+  }
 }
 
 $('save-name').addEventListener('click', async () => {
