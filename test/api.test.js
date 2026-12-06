@@ -494,7 +494,7 @@ test('public pages declare a canonical URL', async () => {
 test('the homepage is titled for the category it targets', async () => {
   const res = await request(app).get('/')
   assert.match(res.text, /<title>Free Link Tracker/i)
-  assert.match(res.text, /<h1>Short links that count\.<\/h1>/i)
+  assert.match(res.text, /<h1[^>]*>Print once\.<br\s*\/>Update anytime\.<\/h1>/i)
   assert.match(res.text, /<meta name="description"/)
   assert.match(res.text, /og:title/)
 })

@@ -3528,6 +3528,32 @@ app.get('/business-cards', (_req, res) => {
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).type('html').send(businessCardsPage)
 })
 
+// A first-party homepage demo that does not rely on anyone's saved links or
+// include real contact information. Opening it never records customer scans.
+const homepageCardExample = {
+  name: 'Desert Detail',
+  title: 'Mobile detailing',
+  company: 'Tucson, AZ',
+  website: 'https://www.ashrt.link/digital-business-cards',
+  design: {
+    theme: 'paper',
+    accent: '#153d31',
+    bio: 'A sample contact page for a mobile detailing business. Try saving the example to see what a customer would get.',
+  },
+}
+app.get('/examples/card', (_req, res) => {
+  res.set('Referrer-Policy', 'no-referrer').type('html').send(renderContactCard(homepageCardExample, '', {
+    example: { path: '/examples/card', logo: '/images/desert-detail-mark.svg' },
+  }))
+})
+app.get('/examples/card/contact.vcf', (_req, res) => {
+  res.set({
+    'Content-Type': 'text/vcard; charset=utf-8',
+    'Content-Disposition': 'inline; filename="desert-detail-example.vcf"',
+    'X-Robots-Tag': 'noindex',
+  }).send(makeVCard(homepageCardExample))
+})
+
 app.use(
   express.static(PUBLIC_DIR, {
     extensions: ['html'],

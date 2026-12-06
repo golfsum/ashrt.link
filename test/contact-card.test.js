@@ -205,3 +205,24 @@ test('the dedicated workspace is private and filters business cards before pagin
   assert.equal((await list({ q: 'ordinary link' })).body.total, 1, 'the QR picker still sees regular links')
   assert.equal((await list({ type: 'business-card', slug: first.body.links[0].slug }, other.cookie)).body.total, 0)
 })
+
+test('homepage displays a sample card with its own logo and downloadable contact', async () => {
+  const homepage = await request(app).get('/')
+  assert.equal(homepage.status, 200)
+  assert.match(homepage.text, /id="create-form"/)
+  assert.match(homepage.text, /href="\/examples\/card">See a sample card/)
+  assert.match(homepage.text, /src="\/images\/desert-detail-demo-qr.svg"/)
+  assert.match(homepage.text, /id="product-hunt-badge"/)
+
+  const demo = await request(app).get('/examples/card')
+  assert.equal(demo.status, 200)
+  assert.match(demo.text, /SAMPLE DIGITAL BUSINESS CARD/)
+  assert.match(demo.text, /src="\/images\/desert-detail-mark.svg"/)
+  assert.match(demo.text, /href="\/examples\/card\/contact.vcf"/)
+  assert.doesNotMatch(demo.text, /href="(?:tel:|sms:|mailto:)/)
+
+  const file = await request(app).get('/examples/card/contact.vcf')
+  assert.equal(file.status, 200)
+  assert.match(file.headers['content-type'], /^text\/vcard\b/)
+  assert.match(file.text, /FN:Desert Detail/)
+})

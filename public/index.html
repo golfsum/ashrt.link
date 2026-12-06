@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Free Link Tracker - Track Clicks on Any URL | ashrt.link</title>
+    <title>Free Link Tracker, Editable QR Codes &amp; Business Cards | ashrt.link</title>
     <meta name="description" content="Create trackable short links, QR codes and digital business cards. See click and scan analytics, brand your cards, and update them without reprinting." />
     <link rel="canonical" href="https://www.ashrt.link/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
@@ -11,17 +11,18 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ashrt.link" />
     <meta property="og:url" content="https://www.ashrt.link/" />
-    <meta property="og:title" content="Free Link Tracker - Track Clicks on Any URL" />
+    <meta property="og:title" content="Editable QR Codes, Business Cards &amp; Short Links | ashrt.link" />
     <meta property="og:description" content="Create trackable short links, QR codes and branded digital business cards. See visits and scans with a verified account." />
-    <meta property="og:image" content="https://www.ashrt.link/images/desert-detail-saguaro.webp" />
+    <meta property="og:image" content="https://www.ashrt.link/images/home-card-and-phone.webp" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Free Link Tracker - Track Clicks on Any URL" />
+    <meta name="twitter:title" content="Editable QR Codes, Business Cards &amp; Short Links | ashrt.link" />
     <meta name="twitter:description" content="Track short links and QR scans, and make branded digital business cards." />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css?v=3" />
+    <link rel="stylesheet" href="/homepage.css?v=1" />
   </head>
   <body class="tool-page home-page">
     <div class="wrap">
@@ -30,8 +31,9 @@
           <img class="ashrt-mark" src="/ashrt-mark.svg" width="38" height="38" alt="" />
           <span class="ashrt-wordmark">ashrt.link</span>
         </a>
-        <nav id="nav" class="nav" aria-label="Main navigation">
+        <nav id="nav" class="nav" data-short-links="#tool" aria-label="Main navigation">
           <a href="/qr-code-generator">QR codes</a>
+          <a href="#tool">Short links</a>
           <a href="/digital-business-cards">Business cards</a>
           <a href="/pricing">Pricing</a>
           <a class="nav-action" href="/login">Log in</a>
@@ -39,76 +41,116 @@
       </header>
 
       <main>
-      <section class="home-stage" aria-label="Ashrt link tools">
+      <section class="home-stage home-editorial" aria-labelledby="home-headline">
         <div class="home-stage-main">
-      <div class="hero hero-tool">
-        <p class="site-overline">LINKS &amp; QR CODES</p>
-        <h1>Short links that count.</h1>
-        <p class="hero-sub">
-          Get a short link for anything you share. Put it on a card, in an email, or in your bio, then see what gets clicked or scanned.
-        </p>
-      </div>
-
-      <div class="create" id="tool">
-        <form class="create-row" id="create-form">
-          <input id="url" type="text" inputmode="url" autocomplete="off"
-            placeholder="Paste your URL here" aria-label="URL to track" />
-          <button id="go" class="btn" type="submit">Shorten link</button>
-        </form>
-
-        <div class="create-meta">
-          <button type="button" class="link-btn" id="more-toggle">Add a campaign or UTM tags</button>
-          <a class="hint-inline" href="/signup">Free with a verified account.</a>
-        </div>
-
-        <div id="advanced" class="quick-advanced" hidden>
-          <div class="quick-fields">
-            <label>
-              <span>Custom link <em id="alias-lock">(free account)</em></span>
-              <input id="alias" class="mono" type="text" placeholder="spring-sale" />
-            </label>
-            <label><span>utm_source</span><input id="utm_source" type="text" placeholder="instagram" /></label>
-            <label><span>utm_medium</span><input id="utm_medium" type="text" placeholder="social" /></label>
-            <label><span>utm_campaign</span><input id="utm_campaign" type="text" placeholder="spring_sale" /></label>
+          <div class="hero hero-tool">
+            <p class="site-overline">EDITABLE QR CODES &amp; BUSINESS CARDS</p>
+            <h1 id="home-headline">Print once.<br />Update anytime.</h1>
+            <p class="hero-sub">Make branded short links, QR codes, and business cards. See what gets clicked or scanned, and change where an editable QR code goes without reprinting.</p>
           </div>
-        </div>
-
-        <div id="err" class="quick-err" role="alert" hidden></div>
-
-        <div id="result" class="tool-result" hidden>
-          <div class="tool-result-head">
-            <div>
-              <div class="tool-result-label">Your trackable link</div>
-              <a id="result-link" class="mono tool-result-url" href="#" target="_blank" rel="noreferrer"></a>
-            </div>
-            <div class="tool-result-actions">
-              <button type="button" class="btn" id="result-copy">Copy</button>
-              <a class="btn btn-ghost" id="result-stats" href="#">View analytics</a>
-              <button type="button" class="btn btn-ghost" id="result-qr">QR code</button>
-            </div>
+          <div class="home-actions">
+            <a class="btn home-primary" href="/qr-code-generator">Create a QR code</a>
+            <a class="home-text-link" href="/examples/card">See a sample card</a>
           </div>
-          <div class="tool-result-foot">
-            <span id="result-clicks">0 clicks so far</span>
-            <span id="result-expiry"></span>
-            <a class="tool-result-cta" href="/signup" id="result-save">Save this link to a verified free account</a>
-          </div>
-        </div>
-      </div>
-      <div class="home-tool-links"><a href="/qr-code-generator">Make a QR code</a><a href="/digital-business-cards">Create a digital business card</a><a href="/utm-link-tracker">Build a campaign link</a></div>
-      <a class="home-launch-badge" id="product-hunt-badge" hidden
-        data-launch-at="2026-12-07T08:01:00Z"
-        href="https://www.producthunt.com/products/ashrt-link?utm_source=badge-follow&amp;utm_medium=badge&amp;utm_campaign=ashrt-link"
-        aria-label="Follow Ashrt on Product Hunt">
-        <span>Follow Ashrt on Product Hunt</span>
-        <img hidden alt="" width="250" height="54"
-          data-src="https://api.producthunt.com/widgets/embed-image/v1/follow.svg?product_id=1406634&amp;theme=light" />
-      </a>
         </div>
         <figure class="home-cover">
-          <img src="/images/desert-detail-saguaro.webp" width="1400" height="933" fetchpriority="high"
-            alt="Cream Desert Detail business cards on a forest green desk, showing the same saguaro cactus logo on the front card and inside the quote QR code" />
-          <figcaption><span>DESERT DETAIL MOCKUP</span><span>Saguaro logo inside the QR</span></figcaption>
+          <div class="home-hero-photo">
+            <img src="/images/home-card-and-phone.webp" width="1448" height="1086" fetchpriority="high"
+              alt="A cream Desert Detail business card next to the digital contact page it opens on a phone" />
+            <a class="home-photo-code" href="/examples/card" aria-label="Open the Desert Detail sample card">
+              <img src="/images/desert-detail-demo-qr.svg" width="49" height="49" alt="" />
+            </a>
+          </div>
+          <figcaption><span>DESERT DETAIL SAMPLE</span><span>Printed card and digital contact page</span></figcaption>
         </figure>
+      </section>
+
+      <section class="home-feature-grid" aria-label="What you can do with Ashrt">
+        <article>
+          <span class="home-step" aria-hidden="true">01</span>
+          <h2>Make it yours</h2>
+          <p>Add your logo and colors. Choose a business card template, then make it your own.</p>
+          <a class="home-text-link" href="/digital-business-cards">Explore business cards</a>
+        </article>
+        <article>
+          <span class="home-step" aria-hidden="true">02</span>
+          <h2>Change the destination</h2>
+          <p>Send people to a new menu, booking page, or offer using the same printed QR code.</p>
+          <a class="home-text-link" href="#print-heading">How editable QR codes work</a>
+        </article>
+        <article>
+          <span class="home-step" aria-hidden="true">03</span>
+          <h2>See what gets scanned</h2>
+          <p>Compare different placements with QR scan and link click analytics.</p>
+          <a class="home-text-link" href="/qr-code-tracking">Explore scan tracking</a>
+        </article>
+      </section>
+
+      <section class="home-brand-band" aria-label="Branding options">
+        <article>
+          <h2>Use your own domain</h2>
+          <p>Share short links on your brand’s domain with Pro.</p>
+          <a href="/pricing">See plans</a>
+        </article>
+        <article>
+          <h2>Make a digital business card</h2>
+          <p>Give people one page to save your contact info or visit your website.</p>
+          <a href="/digital-business-cards">Explore digital cards</a>
+        </article>
+      </section>
+
+      <section class="home-quick" id="tool" aria-labelledby="home-tool-title">
+        <div>
+          <p class="site-overline">SHORT LINKS</p>
+          <h2 id="home-tool-title">Shorten a link</h2>
+          <p>Share a shorter link and see how many clicks it gets.</p>
+          <a class="home-text-link" href="/utm-link-tracker">Build a campaign link</a>
+        </div>
+        <div class="create">
+          <form class="create-row" id="create-form">
+            <input id="url" type="text" inputmode="url" autocomplete="off"
+              placeholder="Paste your URL here" aria-label="URL to track" />
+            <button id="go" class="btn" type="submit">Shorten link</button>
+          </form>
+
+          <div class="create-meta">
+            <button type="button" class="link-btn" id="more-toggle">Add a campaign or UTM tags</button>
+            <a class="hint-inline" href="/signup">Free with a verified account.</a>
+          </div>
+
+          <div id="advanced" class="quick-advanced" hidden>
+            <div class="quick-fields">
+              <label>
+                <span>Custom link <em id="alias-lock">(free account)</em></span>
+                <input id="alias" class="mono" type="text" placeholder="spring-sale" />
+              </label>
+              <label><span>utm_source</span><input id="utm_source" type="text" placeholder="instagram" /></label>
+              <label><span>utm_medium</span><input id="utm_medium" type="text" placeholder="social" /></label>
+              <label><span>utm_campaign</span><input id="utm_campaign" type="text" placeholder="spring_sale" /></label>
+            </div>
+          </div>
+
+          <div id="err" class="quick-err" role="alert" hidden></div>
+
+          <div id="result" class="tool-result" hidden>
+            <div class="tool-result-head">
+              <div>
+                <div class="tool-result-label">Your trackable link</div>
+                <a id="result-link" class="mono tool-result-url" href="#" target="_blank" rel="noreferrer"></a>
+              </div>
+              <div class="tool-result-actions">
+                <button type="button" class="btn" id="result-copy">Copy</button>
+                <a class="btn btn-ghost" id="result-stats" href="#">View analytics</a>
+                <button type="button" class="btn btn-ghost" id="result-qr">QR code</button>
+              </div>
+            </div>
+            <div class="tool-result-foot">
+              <span id="result-clicks">0 clicks so far</span>
+              <span id="result-expiry"></span>
+              <a class="tool-result-cta" href="/signup" id="result-save">Save this link to a verified free account</a>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="home-showcase" aria-labelledby="print-heading">
@@ -141,17 +183,10 @@
           <p>Give each placement its own link, even when they all point to the same page. Then you can compare a business card, a counter sign, and a newsletter without guessing.</p>
           <a href="/qr-code-tracking">How scan tracking works <span aria-hidden="true">→</span></a>
         </div>
-        <figure class="home-report" aria-label="Illustrative report showing scans and link clicks for three placements">
-          <figcaption>Traffic by placement <span>Example data</span></figcaption>
-          <table>
-            <thead><tr><th scope="col">Placement</th><th scope="col">Scans</th><th scope="col">Clicks</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Business card</th><td>38</td><td>4</td></tr>
-              <tr><th scope="row">Counter sign</th><td>64</td><td>1</td></tr>
-              <tr><th scope="row">Newsletter</th><td>0</td><td>26</td></tr>
-            </tbody>
-          </table>
-          <p>Known bots and link previews are counted separately.</p>
+        <figure class="home-field-photo home-analytics-photo">
+          <img src="/images/home-scan-activity.webp" width="1152" height="864" loading="lazy"
+            alt="An example of a printed business card next to a QR scan and link click activity chart" />
+          <figcaption>Analytics illustration <span>Example activity</span></figcaption>
         </figure>
       </section>
 
@@ -229,6 +264,16 @@
         </div>
       </div>
 
+      <div class="home-launch">
+      <a class="home-launch-badge" id="product-hunt-badge" hidden
+        data-launch-at="2026-12-07T08:01:00Z"
+        href="https://www.producthunt.com/products/ashrt-link?utm_source=badge-follow&amp;utm_medium=badge&amp;utm_campaign=ashrt-link"
+        aria-label="Follow Ashrt on Product Hunt">
+        <span>Follow Ashrt on Product Hunt</span>
+        <img hidden alt="" width="250" height="54"
+          data-src="https://api.producthunt.com/widgets/embed-image/v1/follow.svg?product_id=1406634&amp;theme=light" />
+      </a>
+      </div>
       <footer>
         <span>© 2026 ashrt.link</span>
         <span class="foot-links">
@@ -265,7 +310,7 @@
     <script src="/guest-store.js"></script>
     <script src="/plans-ui.js"></script>
     <script src="/qr-image.js"></script>
-    <script src="/landing.js"></script>
+    <script src="/landing.js?v=2"></script>
     <script src="/product-hunt-badge.js" defer></script>
     <script src="/events.js"></script>
   </body>
