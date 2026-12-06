@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css?v=3" />
-    <link rel="stylesheet" href="/homepage.css?v=1" />
+    <link rel="stylesheet" href="/homepage.css?v=2" />
   </head>
   <body class="tool-page home-page">
     <div class="wrap">
@@ -47,6 +47,51 @@
             <p class="site-overline">EDITABLE QR CODES &amp; BUSINESS CARDS</p>
             <h1 id="home-headline">Print once.<br />Update anytime.</h1>
             <p class="hero-sub">Make branded short links, QR codes, and business cards. See what gets clicked or scanned, and change where an editable QR code goes without reprinting.</p>
+          </div>
+          <div class="create home-quick" id="tool" role="region" aria-label="Shorten a link">
+            <form class="create-row" id="create-form">
+              <input id="url" type="text" inputmode="url" autocomplete="off"
+                placeholder="Paste your URL here" aria-label="URL to track" />
+              <button id="go" class="btn" type="submit">Shorten link</button>
+            </form>
+
+            <div class="create-meta">
+              <button type="button" class="link-btn" id="more-toggle">Add a campaign or UTM tags</button>
+              <a class="hint-inline" href="/signup">Free with a verified account.</a>
+            </div>
+
+            <div id="advanced" class="quick-advanced" hidden>
+              <div class="quick-fields">
+                <label>
+                  <span>Custom link <em id="alias-lock">(free account)</em></span>
+                  <input id="alias" class="mono" type="text" placeholder="spring-sale" />
+                </label>
+                <label><span>utm_source</span><input id="utm_source" type="text" placeholder="instagram" /></label>
+                <label><span>utm_medium</span><input id="utm_medium" type="text" placeholder="social" /></label>
+                <label><span>utm_campaign</span><input id="utm_campaign" type="text" placeholder="spring_sale" /></label>
+              </div>
+            </div>
+
+            <div id="err" class="quick-err" role="alert" hidden></div>
+
+            <div id="result" class="tool-result" hidden>
+              <div class="tool-result-head">
+                <div>
+                  <div class="tool-result-label">Your trackable link</div>
+                  <a id="result-link" class="mono tool-result-url" href="#" target="_blank" rel="noreferrer"></a>
+                </div>
+                <div class="tool-result-actions">
+                  <button type="button" class="btn" id="result-copy">Copy</button>
+                  <a class="btn btn-ghost" id="result-stats" href="#">View analytics</a>
+                  <button type="button" class="btn btn-ghost" id="result-qr">QR code</button>
+                </div>
+              </div>
+              <div class="tool-result-foot">
+                <span id="result-clicks">0 clicks so far</span>
+                <span id="result-expiry"></span>
+                <a class="tool-result-cta" href="/signup" id="result-save">Save this link to a verified free account</a>
+              </div>
+            </div>
           </div>
           <div class="home-actions">
             <a class="btn home-primary" href="/qr-code-generator">Create a QR code</a>
@@ -97,60 +142,6 @@
           <p>Give people one page to save your contact info or visit your website.</p>
           <a href="/digital-business-cards">Explore digital cards</a>
         </article>
-      </section>
-
-      <section class="home-quick" id="tool" aria-labelledby="home-tool-title">
-        <div>
-          <p class="site-overline">SHORT LINKS</p>
-          <h2 id="home-tool-title">Shorten a link</h2>
-          <p>Share a shorter link and see how many clicks it gets.</p>
-          <a class="home-text-link" href="/utm-link-tracker">Build a campaign link</a>
-        </div>
-        <div class="create">
-          <form class="create-row" id="create-form">
-            <input id="url" type="text" inputmode="url" autocomplete="off"
-              placeholder="Paste your URL here" aria-label="URL to track" />
-            <button id="go" class="btn" type="submit">Shorten link</button>
-          </form>
-
-          <div class="create-meta">
-            <button type="button" class="link-btn" id="more-toggle">Add a campaign or UTM tags</button>
-            <a class="hint-inline" href="/signup">Free with a verified account.</a>
-          </div>
-
-          <div id="advanced" class="quick-advanced" hidden>
-            <div class="quick-fields">
-              <label>
-                <span>Custom link <em id="alias-lock">(free account)</em></span>
-                <input id="alias" class="mono" type="text" placeholder="spring-sale" />
-              </label>
-              <label><span>utm_source</span><input id="utm_source" type="text" placeholder="instagram" /></label>
-              <label><span>utm_medium</span><input id="utm_medium" type="text" placeholder="social" /></label>
-              <label><span>utm_campaign</span><input id="utm_campaign" type="text" placeholder="spring_sale" /></label>
-            </div>
-          </div>
-
-          <div id="err" class="quick-err" role="alert" hidden></div>
-
-          <div id="result" class="tool-result" hidden>
-            <div class="tool-result-head">
-              <div>
-                <div class="tool-result-label">Your trackable link</div>
-                <a id="result-link" class="mono tool-result-url" href="#" target="_blank" rel="noreferrer"></a>
-              </div>
-              <div class="tool-result-actions">
-                <button type="button" class="btn" id="result-copy">Copy</button>
-                <a class="btn btn-ghost" id="result-stats" href="#">View analytics</a>
-                <button type="button" class="btn btn-ghost" id="result-qr">QR code</button>
-              </div>
-            </div>
-            <div class="tool-result-foot">
-              <span id="result-clicks">0 clicks so far</span>
-              <span id="result-expiry"></span>
-              <a class="tool-result-cta" href="/signup" id="result-save">Save this link to a verified free account</a>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section class="home-showcase" aria-labelledby="print-heading">

@@ -209,7 +209,9 @@ test('the dedicated workspace is private and filters business cards before pagin
 test('homepage displays a sample card with its own logo and downloadable contact', async () => {
   const homepage = await request(app).get('/')
   assert.equal(homepage.status, 200)
-  assert.match(homepage.text, /id="create-form"/)
+  const hero = homepage.text.split('aria-labelledby="home-headline">')[1]?.split('</section>')[0]
+  assert.match(hero, /id="create-form"/)
+  assert.match(hero, /id="url"/)
   assert.match(homepage.text, /href="\/examples\/card">See a sample card/)
   assert.match(homepage.text, /src="\/images\/desert-detail-demo-qr.svg"/)
   assert.match(homepage.text, /id="product-hunt-badge"/)
