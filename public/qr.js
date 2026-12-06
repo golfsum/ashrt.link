@@ -1,3 +1,4 @@
+import { mountPrintCard } from './print-card.js'
 import { DEFAULT_CARD_ACCENT, cardAccentInk, cardInitials, normalizeCardDesign } from './contact-design.js'
 
 const $ = (id) => document.getElementById(id)
@@ -28,12 +29,14 @@ const option = (label, value) => new Option(label, value)
 const chooseCodeNote = cardsWorkspace ? 'Choose a business card to preview its code.' : 'Choose a link to preview its code.'
 
 let workspaceMode = 'existing'
+let syncPrintCard = () => {}
 
 function setMode(mode) {
   workspaceMode = mode
   const showContact = mode === 'contact' || (cardsWorkspace && mode === 'existing' && Boolean(selected?.contactCard))
   if (cardsWorkspace) document.body.dataset.cardMode = mode
   $('contact-workspace').hidden = !showContact
+  syncPrintCard(selected, selectedDomain, mode === 'existing' || Boolean(editingCard))
   for (const [name, panel] of [['existing', 'existing-panel'], ['new', 'new-panel'], ['contact', 'contact-panel']]) {
     const active = mode === name
     $(panel).hidden = name === 'contact' ? !showContact : !active
@@ -351,6 +354,7 @@ async function updateCardDetails({ refresh = false } = {}) {
 async function updatePreview() {
   syncSavedCardEditor()
   void updateCardDetails()
+  syncPrintCard(selected, selectedDomain, workspaceMode === 'existing' || Boolean(editingCard))
   const seq = ++previewSequence
   ready = false
   updateActions()
@@ -567,6 +571,7 @@ function wireEditor() {
 ;(async () => {
   const user = await window.shellReady
   if (!user) return
+  syncPrintCard = mountPrintCard($('print-card-maker'), user.id)
   if (cardsWorkspace) {
     $('qr-search').placeholder = 'Name, company, or short code'
     $('qr-more').textContent = 'Load more business cards'

@@ -2709,3 +2709,17 @@ body[data-page="business-cards"][data-card-mode="contact"] #card-qr-panel { disp
   body[data-page="business-cards"] #contact-panel { grid-area: fields; }
   body[data-page="business-cards"] #contact-preview-slot { grid-area: preview; }
 }
+
+.print-maker-entry:has(button:not([hidden])) { margin-top: 12px; }
+.print-card-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+.print-card-layout input[type="color"] { width: 66px; height: 40px; padding: 3px; }
+.print-card-layout input[type="file"] { max-width: 100%; }
+.print-maker-options { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.print-card-maker .panel-sub { margin-top: 4px; }
+.print-card-preview { min-width: 0; }
+.print-card-preview h3 { margin: 0 0 10px; font-size: 15px; }
+.print-card-art { position: relative; aspect-ratio: 5 / 3; box-shadow: 0 2px 9px #0003; }
+.print-card-art canvas { display: block; width: 100%; height: auto; }
+.print-card-art::after { content: ""; position: absolute; pointer-events: none; inset: 5.56% 3.33%; border: 1px dashed #436c61; outline: 1px solid #ffffff80; }
+.print-card-target { overflow-wrap: anywhere; }
+@media (max-width: 850px) { .print-card-layout { grid-template-columns: minmax(0, 1fr); } }

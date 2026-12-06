@@ -2522,13 +2522,15 @@ async function serveQr(req, res) {
     res.set('X-Qr-Target', data)
   }
 
-  const style = qrStyleFor(req.user)
+  // Print cards keep the full quiet zone, opaque white and dark square modules.
+  const printCard = req.query.print_card === '1' && !withArtwork
+  const style = printCard ? { ...QR_DEFAULTS } : qrStyleFor(req.user)
 
   // Per-request overrides, so the editor can preview a style before it is
   // saved. Entitlement is still what decides: an account without it gets the
   // plain code whatever it puts in the query string. The logo is not overridable
   // here because it lives on the account, not in a URL.
-  if (can(req.user, 'brandedQr')) {
+  if (!printCard && can(req.user, 'brandedQr')) {
     const hex = (v) => (/^#?[0-9a-fA-F]{6}$/.test(String(v || '')) ? '#' + String(v).replace('#', '') : null)
     const q = req.query
     if (hex(q.color)) style.dark = hex(q.color)

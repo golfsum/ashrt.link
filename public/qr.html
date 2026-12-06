@@ -117,6 +117,47 @@
               <p id="qr-domain-note" class="panel-sub" role="status"></p>
               <a href="/settings">Manage custom domains</a>
               <a class="card-workspace-only card-back-link" href="/qr">Open QR Codes</a>
+              <div class="print-maker-entry">
+                <button id="print-card-open" class="btn btn-ghost btn-sm" type="button" aria-controls="print-card-maker" aria-expanded="false" hidden>Design a printable business card</button>
+              </div>
+            </div>
+          </section>
+
+          <section id="print-card-maker" class="panel-card qr-picker print-card-maker" aria-labelledby="print-card-heading" hidden>
+            <div>
+              <h2 id="print-card-heading" tabindex="-1">Printable business card maker</h2>
+              <p class="panel-sub">Design the front of a standard US card. The QR opens your saved digital business card. Printed text and artwork do not change when you edit your digital page.</p>
+            </div>
+            <div class="print-card-layout">
+              <form class="qr-new-form">
+                <div class="qr-field-grid">
+                  <label>Printed name or business<input name="name" maxlength="64" required /></label>
+                  <label>Phone on the card (optional)<input name="phone" type="tel" maxlength="42" /></label>
+                </div>
+                <label>Short description (optional)<input name="description" maxlength="78" placeholder="Mobile car detailing in Tucson" /></label>
+                <div class="qr-field-grid">
+                  <label for="print-card-background">Card color<input id="print-card-background" name="background" type="color" value="#fffdf6" /></label>
+                  <div class="contact-control"><label for="print-card-layout">QR placement</label><select id="print-card-layout" name="layout"><option value="qr-right">Right</option><option value="qr-left">Left</option></select></div>
+                </div>
+                <label>Upload a different logo (optional)<input name="logoFile" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+                <div class="print-maker-options">
+                  <label class="contact-checkbox"><input name="hideLogo" type="checkbox" /> Hide logo</label>
+                  <button name="resetLogo" class="btn btn-ghost btn-sm" type="button">Use contact-page logo</button>
+                  <label class="contact-checkbox"><input name="caption" type="checkbox" checked /> Show “Scan to connect”</label>
+                </div>
+                <button class="btn btn-sm" type="submit" disabled>Download print PDF</button>
+                <p class="panel-sub" role="status"></p>
+                <p class="panel-sub">Design changes stay in this browser. Each PDF uses one QR download from your plan allowance.</p>
+              </form>
+              <div class="print-card-preview">
+                <h3>Print preview</h3>
+                <div class="print-card-art">
+                  <canvas width="1125" height="675" aria-label="Preview of the printable business card">Printable card preview</canvas>
+                </div>
+                <p class="panel-sub">The dashed line shows the cut edge. It won’t appear in your file.</p>
+                <p class="panel-sub">3.5 × 2 inches finished, with ⅛-inch bleed on each side. Single-sided, 300 ppi RGB PDF. Check your printer’s upload requirements and scan the proof before ordering.</p>
+                <p class="panel-sub mono print-card-target" data-target></p>
+              </div>
             </div>
           </section>
 

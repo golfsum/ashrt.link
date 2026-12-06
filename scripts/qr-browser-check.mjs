@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inflateSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import jsQR from 'jsqr'
 import pngjs from 'pngjs'
@@ -373,6 +374,36 @@ try {
     const liveCardPreview = page.locator('#contact-look')
     await liveCardPreview.waitFor()
     assert.equal(await liveCardPreview.locator('#contact-preview-name').textContent(), 'Desert Detail')
+    await page.getByRole('button', { name: 'Design a printable business card' }).click()
+    const printMaker = page.getByRole('region', { name: 'Printable business card maker' })
+    const pdfButton = printMaker.getByRole('button', { name: 'Download print PDF' })
+    await printMaker.getByLabel('Printed name or business').fill('Desert Detail Tucson')
+    await printMaker.getByLabel('Short description (optional)').fill('Mobile car detailing')
+    await printMaker.locator('input[type=file]').setInputFiles({
+      name: 'print-logo.png', mimeType: 'image/png', buffer: PNG.sync.write(img),
+    })
+    await printMaker.locator('select[name=layout]').selectOption('qr-left')
+    await page.locator('#qr-domain').selectOption('canonical')
+    await printMaker.getByText('QR destination: ' + contactShort, { exact: true }).waitFor()
+    await page.waitForFunction(() => !document.querySelector('#print-card-maker button[type=submit]').disabled)
+    const [printPdf] = await Promise.all([page.waitForEvent('download'), pdfButton.click()])
+    assert.equal(printPdf.suggestedFilename(), alias + '-business-card.pdf')
+    const pdf = await readFile(await printPdf.path())
+    assert.match(pdf.toString('latin1'), /\/TrimBox \[9 9 261 153\]/)
+    const imageObject = /4 0 obj\n<<[^>]+\/Length (\d+) >>\nstream\n/.exec(pdf.toString('latin1'))
+    assert.ok(imageObject)
+    const pdfRgb = inflateSync(pdf.subarray(imageObject.index + imageObject[0].length, imageObject.index + imageObject[0].length + Number(imageObject[1])))
+    assert.equal(pdfRgb.length, 1125 * 675 * 3)
+    const rgba = new Uint8ClampedArray(1125 * 675 * 4)
+    for (let i = 0, j = 0; i < pdfRgb.length; i += 3, j += 4) {
+      rgba.set([pdfRgb[i], pdfRgb[i+1], pdfRgb[i+2], 255], j)
+    }
+    assert.equal(jsQR(rgba, 1125, 675)?.data, contactShort, 'the QR in the print PDF is scannable and carries the scan marker')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    await page.getByRole('button', { name: 'Design a printable business card' }).click()
+    await page.getByRole('button', { name: 'Design a printable business card' }).click()
+    assert.equal(await printMaker.getByLabel('Printed name or business').inputValue(), 'Desert Detail Tucson')
+    await page.getByRole('button', { name: 'Design a printable business card' }).click()
     assert.equal(await liveCardPreview.locator('#contact-preview').getAttribute('data-card-theme'), 'dark')
     assert.equal(await liveCardPreview.locator('#contact-preview-card').getAttribute('data-card-layout'), 'left')
     const editorBox = await page.locator('#contact-panel').boundingBox()
