@@ -351,11 +351,12 @@ a.logo { text-decoration: none; color: var(--text); }
 .plan-pro { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 18px 40px -20px rgba(129,140,248,0.5); }
 .plan-badge {
   position: absolute;
-  top: -11px;
+  top: -12px;
   left: 24px;
   background: var(--accent);
-  color: #0b0b0f;
-  font-size: 11px;
+  color: var(--action-ink, #0b0b0f);
+  font-size: 12px;
+  line-height: 1.25;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
@@ -2200,11 +2201,10 @@ details.rules summary {
 }
 /* Specificity: the rule above would otherwise erase the ghost button's border. */
 .plan .price-cta.btn-ghost { border-color: var(--border); }
-.plan .price-cta.price-cta-current { border-style: dashed; border-color: var(--border); }
-.price-cta-current {
-  background: transparent;
+.plan .price-cta.price-cta-current {
   border: 1px dashed var(--border);
-  color: var(--faint);
+  background: var(--panel-2);
+  color: var(--text);
   cursor: default;
 }
 .price-cta:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -2268,6 +2268,7 @@ details.rules summary {
   --muted: #45564d;
   --faint: #56675c;
   --accent: #126246;
+  --action-ink: #fffefa;
   --good: #126246;
   --bad: #a52b32;
   background-image: none;
@@ -2514,7 +2515,7 @@ html[data-app-theme] .side-nav a.active { background: var(--workspace-selected);
 html[data-app-theme] .side-nav .ic { display: inline-flex; flex: 0 0 17px; align-items: center; }
 html[data-app-theme] .side-nav .ic svg, .theme-options svg { width: 16px; height: 16px; display: block; }
 html[data-app-theme] .panel-card { box-shadow: var(--workspace-shadow); }
-html[data-app-theme] .btn:not(.btn-ghost), html[data-app-theme] .billing-toggle button.active { color: var(--action-ink); }
+html[data-app-theme] .btn:not(.btn-ghost, .price-cta-current), html[data-app-theme] .billing-toggle button.active { color: var(--action-ink); }
 html[data-app-theme] .btn-ghost { color: var(--text); }
 html[data-app-theme] .segment button.active { color: var(--text); background: var(--workspace-selected); }
 html[data-app-theme] .metric-delta-down { color: var(--bad); }

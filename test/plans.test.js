@@ -135,6 +135,17 @@ test('"in every plan" only contains things every plan really has', () => {
   }
 })
 
+test('all tiers highlight digital and printable business cards above the homepage cutoff', () => {
+  for (const plan of publicPlans()) {
+    assert.ok(plan.highlights.slice(0, 6).includes('Digital and printable business cards'), plan.id)
+  }
+  for (const key of ['digitalBusinessCards', 'printableBusinessCards']) {
+    const row = MATRIX.flatMap((group) => group.rows).find((row) => row.key === key)
+    assert.ok(universalFeatures().includes(row.label), key)
+    for (const id of PLAN_IDS) assert.equal(valueFor(id, row), 'Included')
+  }
+})
+
 test('isPaid does not treat free or guest as paid', () => {
   assert.equal(isPaid(null), false)
   assert.equal(isPaid({ plan: 'free' }), false)
